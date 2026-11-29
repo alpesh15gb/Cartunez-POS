@@ -11,6 +11,7 @@ import '../../state/app_state.dart';
 import '../barcode_scan.dart';
 import '../widgets.dart';
 import 'inventory.dart' show editBin;
+import 'opening_stock_quick_entry.dart';
 
 const _path = '/opening-stock';
 
@@ -50,6 +51,8 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
   String? get _shelfId => _shelf?['id'] as String?;
   List<Json> get _lines => (_shelf?['lines'] as List? ?? []).cast<Json>();
   bool get _confirmed => _shelf?['status'] == 'confirmed';
+  bool get _hasDraft =>
+      !_confirmed && _lines.any((line) => line['posted'] != true);
 
   @override
   void initState() {
@@ -133,6 +136,47 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
             (value) => value != null && '$value'.toLowerCase().contains(text),
           );
     });
+  }
+
+  Future<void> _saveAndPrint(Json body, String transactionId) async {
+    if (_busy)
+      throw FormProblem('Wait for the current shelf action to finish.');
+    final app = context.appRead;
+    final shelfId = _shelfId!;
+    setState(() => _busy = true);
+    try {
+      final result = await _post(
+        app,
+        '/${Uri.encodeComponent(shelfId)}/save-print',
+        body,
+        transactionId: transactionId,
+      ) as Json;
+      if (!mounted) return;
+      final product = result['product'] as Json;
+      final line = result['line'] as Json;
+      final job = result['job'] as Json;
+      final copies = job['copies'];
+      setState(() {
+        _loadVersion++;
+        _newProducts[product['id'] as String] = product;
+        _shelf = {
+          ..._shelf!,
+          'lines': [
+            ..._lines.where((entry) => entry['productId'] != line['productId']),
+            line,
+          ],
+        };
+        _jobs = [
+          job,
+          ..._jobs.where((entry) => entry['id'] != job['id']),
+        ].take(30).toList();
+      });
+      app.toast(
+        '${line['name']} saved · $copies ${copies == 1 ? 'label' : 'labels'} queued',
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _pick({bool noBarcode = false}) async {
@@ -236,6 +280,10 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
     saved ??= _lines
         .where((line) => line['productId'] == product?['id'])
         .firstOrNull;
+    if (saved?['posted'] == true) {
+      app.toast('Opening stock is already posted for ${saved!['name']}.');
+      return;
+    }
     final prior = saved;
     final productId = saved?['productId'] ?? product?['id'];
     final existing =
@@ -574,7 +622,7 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
               title: Text(app.binName(bin)),
               subtitle: Text(switch (saved[bin['id']]) {
                 final Json s =>
-                  '${s['status'] == 'confirmed' ? 'Confirmed' : 'Draft'} · ${s['count']} products',
+                  '${s['count']} products${(s['pending'] as int? ?? 0) > 0 ? ' · Draft counts' : ''}',
                 _ => 'Start opening stock',
               }),
               trailing: const Icon(Icons.chevron_right),
@@ -605,9 +653,17 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
             style: Theme.of(context).textTheme.titleLarge,
           ),
           Text(
-            '${_confirmed ? 'Confirmed' : 'Draft'} · ${_lines.length} products · ${_lines.fold<int>(0, (sum, line) => sum + (line['quantity'] as int))} units',
+            '${_lines.length} products · ${_lines.fold<int>(0, (sum, line) => sum + (line['quantity'] as int))} units'
+            '${_hasDraft ? ' · Draft counts' : ''}',
           ),
           const SizedBox(height: 8),
+          if (app.isManager)
+            OpeningStockQuickEntry(
+              key: ValueKey(_shelfId),
+              gst: app.gst,
+              busy: _busy,
+              onSave: _saveAndPrint,
+            ),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -622,9 +678,9 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
                   onPressed: _busy ? null : () => _pick(noBarcode: true),
                   child: const Text('No barcode'),
                 ),
-                if (app.isManager)
+                if (app.isManager && _hasDraft)
                   OutlinedButton(
-                    onPressed: _busy || _lines.isEmpty
+                    onPressed: _busy
                         ? null
                         : () async {
                             if (await _ask(
@@ -638,7 +694,7 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
                           },
                     child: const Text('Confirm shelf'),
                   )
-                else
+                else if (!app.isManager && _hasDraft)
                   const Text('A manager can confirm this shelf.'),
               ],
               if (_confirmed)
@@ -675,12 +731,12 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
                   }
                 },
                 itemBuilder: (_) => [
-                  if (!_confirmed)
+                  if (!_confirmed && line['posted'] != true)
                     const PopupMenuItem(
                       value: 'edit',
                       child: Text('Edit count'),
                     ),
-                  if (!_confirmed)
+                  if (!_confirmed && line['posted'] != true)
                     const PopupMenuItem(
                       value: 'remove',
                       child: Text('Remove line'),

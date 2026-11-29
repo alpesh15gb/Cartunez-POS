@@ -61,6 +61,34 @@ test("phone drafts and confirms opening stock, then a paired Windows station pri
     assert.equal(retry.copies, 5);
     await request(shelf + "/print", { transactionId: randomUUID() }, 400);
     assert.deepEqual(await movements(), [6]);
+
+    const quick = { name: "Quick Polish", retailPrice: 19500, quantity: 3, transactionId: randomUUID() };
+    const saved = await request(shelf + "/save-print", quick);
+    assert.equal(saved.line.posted, true);
+    assert.equal(saved.product.retailPrice, 19500);
+    assert.equal(saved.product.wholesalePrice, 19500);
+    assert.equal(saved.product.salesStopped, undefined);
+    assert.equal(saved.job.copies, 3);
+    assert.deepEqual(await request(shelf + "/save-print", quick), saved);
+    await request(shelf + "/save-print", { ...quick, transactionId: randomUUID() }, 409);
+    await request(shelf + "/save-print", { ...quick, name: "Unpriced Polish", retailPrice: 0, transactionId: randomUUID() }, 400);
+    const stock = await db.query("SELECT quantity FROM stock WHERE product_id=$1 AND bin_id='bin-a1'", [saved.product.id]);
+    assert.deepEqual(stock.rows.map(row => Number(row.quantity)), [3]);
+    assert.equal((await request(shelf)).jobs.filter((job: any) => job.id === saved.job.id).length, 1);
+
+    const mixedShelf = "opening-stock/bin-a2";
+    await request("opening-stock/start", { binId: "bin-a2" });
+    const posted = await request(mixedShelf + "/save-print", { ...quick, name: "Quick Wax", transactionId: randomUUID() });
+    const draft = await request(mixedShelf + "/line", {
+      quantity: 4, product: { name: "Draft Wax" }, transactionId: randomUUID(),
+    });
+    await request(mixedShelf + "/confirm", {});
+    const mixedStock = await db.query(
+      "SELECT product_id, quantity FROM stock WHERE bin_id='bin-a2' AND product_id IN ($1,$2)",
+      [posted.product.id, draft.product.id],
+    );
+    assert.deepEqual(new Map(mixedStock.rows.map(row => [row.product_id, Number(row.quantity)])),
+      new Map([[posted.product.id, 3], [draft.product.id, 4]]));
   } finally {
     await app.close();
     await db.close();

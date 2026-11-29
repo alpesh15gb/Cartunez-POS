@@ -55,7 +55,11 @@ printer**. Select the installed Zebra ZPL printer and use **Print test label**. 
 50 × 30 mm labels at 203 dpi through that Windows printer. Keep the Windows app signed in while entering
 stock and printing from your phone.
 
-On Android, open the same screen and select or add a sellable bin for the showcase shelf. Scan a barcode
+On Android, open the same screen and select or add a sellable bin for the showcase shelf. To add a new
+product as an owner or manager, enter its name, selling price and quantity, then tap **Save & Print**.
+This posts the opening quantity, gives the product an internal barcode and queues one label per unit.
+The entry form clears while the shelf stays selected. Shops using India GST enter HSN and the GST rate
+on the same form. For the draft count workflow, scan a barcode
 or use **No barcode** to search by part number or name. New unbarcoded products get a Cartunez barcode.
 Enter the total counted per product. A manager confirms the shelf to post its opening stock, then
 **Print shelf labels** sends the remaining labels to Windows. Use the product menu for **Print now**,

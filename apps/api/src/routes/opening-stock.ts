@@ -12,7 +12,7 @@ const printerKind = "openingPrinter";
 const jobKind = "openingLabelJob";
 
 type Label = { productId: string; name: string; code: string; copies: number };
-type Line = Label & { sku: string; quantity: number; serials: string[]; needsReview: boolean };
+type Line = Label & { sku: string; quantity: number; serials: string[]; needsReview: boolean; posted?: boolean };
 
 async function sellableBin(db: Database, actor: Actor, binId: string) {
   const bin = await scoped(db, actor, "location", binId);
@@ -47,7 +47,17 @@ async function shelfJobs(db: Database, actor: Actor, shelfId: string, recent = f
   return rows.map(row => row.data as RecordData);
 }
 
-async function createProduct(db: Database, actor: Actor, input: RecordData, shelfId: string) {
+async function queueLabels(db: Database, actor: Actor, shelfId: string, labels: Label[], originalJobId?: string) {
+  if (!labels.length) fail("There are no remaining shelf labels to queue.");
+  const copies = labels.reduce((sum, line) => sum + line.copies, 0);
+  const job = await putRecord(db, actor.organizationId, jobKind, {
+    id: id("labels"), branchId: actor.branchId, shelfId, status: "queued", createdAt: now(), copies, originalJobId,
+    labels: labels.map(({ productId, name, code, copies }) => ({ productId, name, code, copies })),
+  }, actor.branchId);
+  return jobSummary(job);
+}
+
+async function createProduct(db: Database, actor: Actor, input: RecordData, shelfId: string, requireSaleReady = false) {
   const barcode = text(input.barcode ?? "", "barcode", false, 100);
   const settings = await getRecord(db, actor.organizationId, "settings", "settings");
   const active = await records(db, actor.organizationId, "product");
@@ -57,18 +67,21 @@ async function createProduct(db: Database, actor: Actor, input: RecordData, shel
     [p.partNumber, p.sku, ...(p.oemReferences ?? []), ...(p.supplierReferences ?? [])].some(code => normalize(code) === partNumber) &&
     (!brand || !p.brand || normalize(p.brand) === brand));
   if (match) fail(`${match.name} already uses this part number. Select it from the product search.`, 409);
-  if (active.some(p => normalize(p.name) === normalize(input.name) && normalize(p.brand) === brand &&
+  if (active.some(p => normalize(p.name) === normalize(input.name) && (requireSaleReady || normalize(p.brand) === brand) &&
     (!partNumber || !p.partNumber)))
     fail("A product with this name and brand already exists. Search for it or enter a distinct part number.", 409);
   const product = buildProduct({
     name: input.name, partNumber: input.partNumber, brand: input.brand, category: input.category,
-    cost: input.cost, retailPrice: input.retailPrice, hsnSac: input.hsnSac, serialTracked: input.serialTracked === true,
+    cost: input.cost, retailPrice: input.retailPrice, wholesalePrice: requireSaleReady ? input.retailPrice : undefined,
+    hsnSac: input.hsnSac, serialTracked: input.serialTracked === true,
     taxRate: noTax(settings) ? 0 : input.taxRate, barcodes: barcode ? [barcode] : [],
   }, undefined, noTax(settings) ? 0 : 1800);
   if (!barcode) product.barcodes = [product.sku];
   new CatalogCodes([...active, ...await records(db, actor.organizationId, "removedProduct")]).check(product);
   if (!product.retailPrice || (settings?.taxScheme === "india-gst" && (!product.hsnSac || input.taxRate == null)))
     product.salesStopped = true;
+  if (requireSaleReady && product.salesStopped)
+    fail("Enter a selling price and the required tax details before saving and printing.");
   await putRecord(db, actor.organizationId, "product", product);
   await audit(db, actor, "product", product.id, "Created during opening stock", { shelfId });
   return product;
@@ -81,7 +94,8 @@ export function openingStockRoutes(app: FastifyInstance, db: Database, post: Pos
     const shelves = await records(db, actor.organizationId, shelfKind, actor.branchId);
     const printer = await getRecord(db, actor.organizationId, printerKind, actor.branchId);
     return {
-      shelves: shelves.map(shelf => ({ id: shelf.id, status: shelf.status, count: shelf.lines.length })),
+      shelves: shelves.map(shelf => ({ id: shelf.id, status: shelf.status, count: shelf.lines.length,
+        pending: shelf.status === "confirmed" ? 0 : (shelf.lines as Line[]).filter(line => !line.posted).length })),
       printer: printer ? { name: printer.name, lastSeen: printer.lastSeen } : null,
     };
   });
@@ -104,6 +118,26 @@ export function openingStockRoutes(app: FastifyInstance, db: Database, post: Pos
     }, actor.branchId);
   });
 
+  post("opening-stock/:id/save-print", async (tx, actor, body, { id: shelfId }) => {
+    allow(actor, managers);
+    text(body.transactionId, "transaction ID", true, 100);
+    const shelf = await scoped(tx, actor, shelfKind, shelfId);
+    await sellableBin(tx, actor, shelfId);
+    const quantity = integer(body.quantity, "Quantity", 1, 99999);
+    const retailPrice = integer(body.retailPrice, "Selling price", 1);
+    const product = await createProduct(tx, actor, {
+      name: body.name, retailPrice, hsnSac: body.hsnSac, taxRate: body.taxRate,
+    }, shelfId, true);
+    const line: Line = {
+      productId: product.id, name: product.name, sku: product.sku, code: product.barcodes[0],
+      quantity, copies: quantity, serials: [], needsReview: false, posted: true,
+    };
+    await adjust(tx, actor, product.id, shelfId, quantity, "Opening stock", "opening:" + shelfId);
+    await audit(tx, actor, "opening-stock", shelfId, "Saved opening stock and queued labels", { productId: product.id, quantity });
+    await putRecord(tx, actor.organizationId, shelfKind, { ...shelf, lines: [...shelf.lines, line] }, actor.branchId);
+    return { product, line, job: await queueLabels(tx, actor, shelfId, [line]) };
+  });
+
   post("opening-stock/:id/line", async (tx, actor, body, { id: shelfId }) => {
     allow(actor, operators);
     text(body.transactionId, "transaction ID", true, 100);
@@ -112,6 +146,7 @@ export function openingStockRoutes(app: FastifyInstance, db: Database, post: Pos
     await sellableBin(tx, actor, shelfId);
     const lines = shelf.lines as Line[];
     const current = lines.find(line => line.productId === body.productId);
+    if (current?.posted) fail("This product’s opening stock is already posted. Use Stock counts to reconcile it.", 409);
     if ((current?.quantity ?? null) !== (body.previousQuantity ?? null))
       fail("This line changed. Refresh the shelf or open the saved line to edit it.", 409);
     if (body.remove === true)
@@ -140,7 +175,7 @@ export function openingStockRoutes(app: FastifyInstance, db: Database, post: Pos
     const shelf = await scoped(tx, actor, shelfKind, shelfId);
     if (shelf.status === "confirmed") return shelf;
     await sellableBin(tx, actor, shelfId);
-    const lines = shelf.lines as Line[];
+    const lines = (shelf.lines as Line[]).filter(line => !line.posted);
     if (!lines.length) fail("Add at least one product to this shelf.");
     for (const line of lines) {
       const product = await scoped(tx, actor, "product", line.productId);
@@ -194,13 +229,7 @@ export function openingStockRoutes(app: FastifyInstance, db: Database, post: Pos
       labels = lines.map(line => ({ ...line, copies: Math.max(0, line.copies - (scheduled.get(line.productId) ?? 0)) }))
         .filter(line => line.copies > 0);
     }
-    if (!labels.length) fail("There are no remaining shelf labels to queue.");
-    const copies = labels.reduce((sum, line) => sum + line.copies, 0);
-    const job = await putRecord(tx, actor.organizationId, jobKind, {
-      id: id("labels"), branchId: actor.branchId, shelfId, status: "queued", createdAt: now(), copies, originalJobId,
-      labels: labels.map(({ productId, name, code, copies }) => ({ productId, name, code, copies })),
-    }, actor.branchId);
-    return jobSummary(job);
+    return queueLabels(tx, actor, shelfId, labels, originalJobId);
   });
 
   post("opening-stock/printer", async (tx, actor, body) => {
