@@ -518,6 +518,8 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
         DateTime.now().difference(seen) < const Duration(seconds: 75);
     final localName = openingPrinterName(app);
     return ListView(
+      shrinkWrap: true,
+      primary: false,
       padding: const EdgeInsets.all(14),
       children: [
         Wrap(

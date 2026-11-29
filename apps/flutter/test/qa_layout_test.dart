@@ -102,20 +102,27 @@ void main() {
 
   group('Catalog navigation', () {
     for (final width in [390.0, 924.0, 1163.0]) {
-      testWidgets('at ${width.toInt()} px six primary tabs fit and secondary tools stay reachable', (tester) async {
+      testWidgets('at ${width.toInt()} px catalog tabs fit and secondary tools stay reachable', (tester) async {
         await _open(tester, _signedIn(), '/catalog/parts', Size(width, 900));
 
         final parts = find.byKey(const ValueKey('workspace-tab-parts'));
+        final openingStock = find.byKey(const ValueKey('workspace-tab-opening-stock'));
         final warranty = find.byKey(const ValueKey('workspace-tab-serials'));
         final tabs = find.byWidgetPredicate((widget) =>
           widget is ChoiceChip && widget.key.toString().contains('workspace-tab-'));
-        expect(tabs, findsNWidgets(6));
+        expect(tabs, findsNWidgets(7));
         for (final tab in tabs.evaluate()) {
           final box = tab.renderObject! as RenderBox;
           expect(box.localToGlobal(Offset.zero).dx, greaterThanOrEqualTo(0));
           expect(box.localToGlobal(box.size.bottomRight(Offset.zero)).dx, lessThanOrEqualTo(width));
         }
         expect(find.byTooltip('Scroll tabs right'), findsNothing);
+
+        await tester.tap(openingStock);
+        await tester.pumpAndSettle();
+        expect(_location(tester), '/catalog/opening-stock');
+        await tester.tap(parts);
+        await tester.pumpAndSettle();
 
         for (final (action, path) in [
           ('Import parts', '/catalog/import'),
@@ -147,6 +154,7 @@ void main() {
       expect(find.text('Labels'), findsOneWidget);
       expect(find.text('Import parts'), findsNothing);
       expect(find.text('Stock counts'), findsNothing);
+      expect(find.byKey(const ValueKey('workspace-tab-opening-stock')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('workspace-tab-serials')));
       await tester.pumpAndSettle();
       expect(_location(tester), '/catalog/serials');
