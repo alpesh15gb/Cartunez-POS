@@ -47,6 +47,24 @@ places everything in millimetres; the Zebra (ZPL), PDF and preview renderers all
 
 ## Zebra label printers
 
+### Opening Stock from Android
+
+Install the current Android and Windows builds and connect both to the same updated Cartunez API and branch.
+On Windows, sign in as an owner or manager, open **Catalog → Opening Stock**, and choose **Connect Windows
+printer**. Select the installed Zebra ZPL printer and use **Print test label**. Opening Stock prints
+50 × 30 mm labels at 203 dpi through that Windows printer. Keep the Windows app signed in while entering
+stock and printing from your phone.
+
+On Android, open the same screen and select or add a sellable bin for the showcase shelf. Scan a barcode
+or use **No barcode** to search by part number or name. New unbarcoded products get a Cartunez barcode.
+Enter the total counted per product. A manager confirms the shelf to post its opening stock, then
+**Print shelf labels** sends the remaining labels to Windows. Use the product menu for **Print now**,
+or **Reprint** from print history. Print jobs and drafts are saved on the server. **Sent to printer**
+means Windows accepted the job. Check the physical output before reprinting an interrupted job.
+
+Review incomplete pricing or tax details in Parts and resume sales there when ready. For products
+that already have stock history in the chosen bin, use **Stock counts**.
+
 Settings › Barcode labels › **Printer** (saved per device) chooses where barcode labels go:
 
 - **Zebra on this PC (USB), Windows app:** labels are sent as ZPL straight to the installed Zebra driver

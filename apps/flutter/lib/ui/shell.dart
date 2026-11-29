@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/billing.dart';
+import '../core/opening_stock_printer.dart';
 import '../main.dart';
 import '../state/app_state.dart';
 import 'barcode_scan.dart';
@@ -21,6 +22,7 @@ import 'screens/billing.dart';
 import 'screens/bills.dart';
 import 'screens/dashboard.dart';
 import 'screens/inventory.dart';
+import 'screens/opening_stock.dart';
 import 'screens/online.dart';
 import 'screens/online_orders.dart';
 import 'screens/people.dart';
@@ -168,6 +170,8 @@ final workspaces = <Workspace>[
   Workspace('/catalog', 'Catalog & stock', 'Stock', Icons.inventory_2_outlined, [
     TabDef('parts', 'Parts', _everyone, 'Parts, prices, stock and labels.', (_, _) => const PartsScreen(), path: '/catalog/parts'),
     TabDef('bins', 'Bins', _stock, 'Racks and bins where stock is kept.', (_, _) => const BinsScreen(), path: '/catalog/bins'),
+    TabDef('opening-stock', 'Opening Stock', _stock, 'Count showcase shelves and print their barcode labels.', (_, _) => const OpeningStockScreen(),
+        path: '/catalog/opening-stock', search: false),
     TabDef('fitment', 'Fitment', _stock, 'Which vehicles each part fits.', (_, _) => const FitmentScreen(),
         path: '/catalog/fitment', search: false, feature: 'fitment'),
     TabDef('transfers', 'Transfers', _stock, 'Stock sent between branches.', (_, _) => const TransfersScreen(),
@@ -376,6 +380,7 @@ class _ShellState extends State<Shell> {
     if (mounted) GoRouter.of(context).go(path);
   });
   StreamSubscription<String>? _messages;
+  late final OpeningStockPrinter _openingPrinter;
   final _buffer = StringBuffer();
   DateTime _last = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -383,6 +388,7 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     controller.section = matchPath(widget.location)?.tab.id ?? '';
+    _openingPrinter = OpeningStockPrinter(context.appRead);
     _messages = context.appRead.messages.stream.listen((text) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -402,6 +408,7 @@ class _ShellState extends State<Shell> {
   @override
   void dispose() {
     _messages?.cancel();
+    _openingPrinter.dispose();
     HardwareKeyboard.instance.removeHandler(_onKey);
     controller.dispose();
     super.dispose();

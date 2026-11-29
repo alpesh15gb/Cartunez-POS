@@ -55,6 +55,13 @@ class AppState extends ChangeNotifier {
 
   /// This device's label printer (kept on the device, not the server).
   Json labelPrinter = {};
+  Json openingPrinter = {};
+
+  Future<void> saveOpeningPrinter(Json value) async {
+    await syncState._store.write('opening-stock-printer', value);
+    openingPrinter = value;
+    notifyListeners();
+  }
 
   // ---------- lifecycle ----------
   Future<void> saveLabelPrinter(Json value) async {
@@ -80,6 +87,8 @@ class AppState extends ChangeNotifier {
     await syncState._loadConnection();
     final printer = await store.read('label-printer');
     if (printer is Map) labelPrinter = Map<String, dynamic>.from(printer);
+    final opening = await store.read('opening-stock-printer');
+    if (opening is Map) openingPrinter = Map<String, dynamic>.from(opening);
     await syncState._loadWorkspace();
     ready = true;
     notifyListeners();

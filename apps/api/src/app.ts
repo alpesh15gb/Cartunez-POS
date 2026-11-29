@@ -17,6 +17,7 @@ import { userRoutes } from "./routes/users.js";
 import { settingsRoutes } from "./routes/settings.js";
 import { catalogRoutes } from "./routes/catalog.js";
 import { inventoryRoutes, transferRoutes } from "./routes/inventory.js";
+import { openingStockRoutes } from "./routes/opening-stock.js";
 import { purchaseOrderRoutes } from "./routes/purchase-orders.js";
 import { shiftRoutes } from "./routes/shifts.js";
 import { salesRoutes } from "./routes/sales.js";
@@ -246,6 +247,7 @@ export async function createApp(db: Database, options: { fetch?: typeof globalTh
   settingsRoutes(app, db, post);
   catalogRoutes(app, db, post);
   inventoryRoutes(app, db, post);
+  openingStockRoutes(app, db, post);
   purchaseOrderRoutes(app, db, post);
   shiftRoutes(app, db, post);
   salesRoutes(app, db, post);
