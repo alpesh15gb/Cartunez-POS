@@ -88,10 +88,10 @@ class ExchangeReturnsPanel extends StatelessWidget {
         return Container(
           margin: const EdgeInsets.fromLTRB(18, 4, 18, 4),
           padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(color: Brand.mint, borderRadius: BorderRadius.circular(10)),
+          decoration: BoxDecoration(color: Brand.tealTint, borderRadius: BorderRadius.circular(10)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('Coming back · exchange against ${returns.first['invoiceNumber']}',
-                style: const TextStyle(fontWeight: FontWeight.w700, color: Brand.forest)),
+                style: const TextStyle(fontWeight: FontWeight.w700, color: Brand.teal)),
             for (final (i, r) in returns.indexed)
               Row(children: [
                 Expanded(child: Text('${r['name']} × ${r['qty']} · ${r['onlineOnly'] == true && r['disposition'] == 'restock'
@@ -284,7 +284,7 @@ class _ExchangeCheckoutDialogState extends State<ExchangeCheckoutDialog> {
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text('Change to give: ${app.money(cashChange)}',
-                    style: const TextStyle(color: Brand.forest, fontWeight: FontWeight.w700)),
+                    style: const TextStyle(color: Brand.teal, fontWeight: FontWeight.w700)),
               ),
           ],
           if (net > 0 && method == 'UPI' && upiQrAvailable(app))

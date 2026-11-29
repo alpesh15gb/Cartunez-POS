@@ -27,14 +27,14 @@ class FileThumb extends StatelessWidget {
         child: Container(
           width: size,
           height: size,
-          color: const Color(0xFFEFF3F0),
+          color: Theme.of(context).colorScheme.surfaceContainer,
           child: isPdf
-              ? const Icon(Icons.picture_as_pdf_outlined, size: 36, color: Brand.muted)
+              ? Icon(Icons.picture_as_pdf_outlined, size: 36, color: Theme.of(context).colorScheme.onSurfaceVariant)
               : FutureBuilder<Uint8List>(
                   future: app.fileBytes('${file['id']}'),
                   builder: (context, snap) => snap.hasData
                       ? Image.memory(snap.data!, fit: BoxFit.cover, gaplessPlayback: true)
-                      : const Icon(Icons.image_outlined, color: Brand.muted),
+                      : Icon(Icons.image_outlined, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
         ),
       ),

@@ -110,7 +110,7 @@ Future<void> showReceipt(BuildContext context, Json doc) {
       content: SizedBox(
         width: 520,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(r.kind, style: const TextStyle(color: Brand.forest, fontWeight: FontWeight.w800, fontSize: 11, letterSpacing: 1.2)),
+          Text(r.kind, style: const TextStyle(color: Brand.teal, fontWeight: FontWeight.w800, fontSize: 11, letterSpacing: 1.2)),
           const SizedBox(height: 4),
           // One line: invoice numbers (MT-2026-00012) must not break at the hyphen.
           FittedBox(

@@ -98,6 +98,7 @@ class PartCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.appRead;
+    final scheme = Theme.of(context).colorScheme;
     final service = product['type'] == 'service';
     final stock = app.available('${product['id']}');
     final low = !service && stock <= (product['reorderLevel'] ?? 0);
@@ -112,7 +113,7 @@ class PartCard extends StatelessWidget {
             height: 128,
             child: Stack(fit: StackFit.expand, children: [
               Container(
-                color: const Color(0xFFEFF3F0),
+                color: scheme.surfaceContainer,
                 child: PartPhoto(product: product),
               ),
               Positioned(
@@ -133,7 +134,7 @@ class PartCard extends StatelessWidget {
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: 3),
                 Text('${product['name']}',
-                    maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w700, fontSize: 15)),
                 const SizedBox(height: 3),
                 Text(
                   [
@@ -148,8 +149,8 @@ class PartCard extends StatelessWidget {
                 Row(children: [
                   Expanded(
                     child: Text(app.money(price as num?),
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, letterSpacing: -0.3,
-                            fontFeatures: [FontFeature.tabularFigures()])),
+                        style: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w800, fontSize: 17, letterSpacing: -0.3,
+                            fontFeatures: const [FontFeature.tabularFigures()])),
                   ),
                   IconButton.filledTonal(
                     tooltip: 'Add ${product['name']}',

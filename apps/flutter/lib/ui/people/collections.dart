@@ -49,7 +49,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
             // QA #15: nothing owed is good news, not a warning.
             Text('Customers owe ${app.money(result['total'] as num? ?? 0)} in total',
                 key: const ValueKey('collections-total'),
-                style: TextStyle(fontWeight: FontWeight.w700, color: (result['total'] as num? ?? 0) > 0 ? Brand.danger : Brand.forest)),
+                style: TextStyle(fontWeight: FontWeight.w700, color: (result['total'] as num? ?? 0) > 0 ? Brand.danger : Brand.teal)),
             IconButton(tooltip: 'Refresh', onPressed: _reload, icon: const Icon(Icons.refresh)),
           ]),
           DataList(

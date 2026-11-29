@@ -450,7 +450,7 @@ class _LabelDesignerState extends State<_LabelDesigner> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: selected == part ? const Color(0xFFEAF5ED) : null,
+              color: selected == part ? Theme.of(context).colorScheme.primaryContainer : null,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Row(children: [
@@ -478,7 +478,7 @@ class _LabelDesignerState extends State<_LabelDesigner> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
-            color: selected == 'barcode' ? const Color(0xFFEAF5ED) : null,
+            color: selected == 'barcode' ? Theme.of(context).colorScheme.primaryContainer : null,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Row(children: [
@@ -518,7 +518,7 @@ class _LabelDesignerState extends State<_LabelDesigner> {
       const SizedBox(height: 8),
       Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: const Color(0xFFEFF3F0), borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainer, borderRadius: BorderRadius.circular(12)),
         child: Center(
           child: LabelPreview(
             layout: layout,
@@ -761,7 +761,7 @@ class _PrintHeader extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: const Color(0xFFEFF3F0), borderRadius: BorderRadius.circular(10)),
+          decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainer, borderRadius: BorderRadius.circular(10)),
           child: Center(child: LabelPreview(layout: layout, plans: [plan], maxWidth: 300)),
         ),
         if (plan.warning != null) Text(plan.warning!, style: TextStyle(color: Theme.of(context).colorScheme.error)),

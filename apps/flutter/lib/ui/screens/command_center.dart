@@ -312,7 +312,7 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final accent = switch (tone) { _Tone.ok => const Color(0xFF77AD91), _Tone.warn => Brand.warning, _Tone.alert => scheme.error };
+    final accent = switch (tone) { _Tone.ok => scheme.primary, _Tone.warn => Brand.warning, _Tone.alert => scheme.error };
     final text = Theme.of(context).textTheme;
     return Card(
       clipBehavior: Clip.antiAlias,

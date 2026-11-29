@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../core/billing.dart';
 import '../../main.dart';
 import '../../state/app_state.dart';
-import '../theme.dart';
 import '../widgets.dart';
 import '../screens/people.dart';
 import 'counter_actions.dart';
@@ -31,6 +30,8 @@ class CartPanel extends StatelessWidget {
   }
 
   Widget _content(BuildContext context, AppState app) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final cart = app.cart;
     final lines = (cart['lines'] as List).cast<Map>();
     Quote? bill;
@@ -113,20 +114,20 @@ class CartPanel extends StatelessWidget {
       if (billError != null)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-          child: Text(billError, style: const TextStyle(color: Brand.danger)),
+          child: Text(billError, style: TextStyle(color: scheme.error)),
         ),
       if (needsApproval)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
           child: OutlinedButton.icon(
-            icon: const Icon(Icons.verified_user_outlined, color: Brand.danger),
+            icon: Icon(Icons.verified_user_outlined, color: scheme.error),
             onPressed: () => approveFitment(context),
             label: const Text('Record fitment approval'),
           ),
         ),
       Container(
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
-        decoration: const BoxDecoration(border: Border(top: BorderSide(color: Brand.line)), color: Color(0xFFFBFCFB)),
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: theme.dividerColor)), color: scheme.surfaceContainerLow),
         child: Column(children: [
           _TotalRow('Subtotal${bill?.taxMode == 'inclusive' ? ' (incl. tax)' : ''}', app.money(bill?.subtotal ?? 0)),
           _TotalRow('${app.settings['taxDisplayName'] ?? 'Tax'}${bill?.taxMode == 'inclusive' ? ' included' : ''}',
@@ -174,7 +175,7 @@ class CartPanel extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: SelectableText('Approval reference ${cart['transactionId']}',
-                  style: const TextStyle(fontSize: 10, color: Brand.muted, fontFamily: 'monospace')),
+                  style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant, fontFamily: 'monospace')),
             ),
         ]),
       ),
@@ -188,13 +189,16 @@ class _TotalRow extends StatelessWidget {
   final String value;
   final bool accent;
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(children: [
-          Expanded(child: Text(label, style: TextStyle(color: accent ? Brand.forest : Brand.muted, fontWeight: accent ? FontWeight.w700 : null))),
-          Text(value, style: TextStyle(color: accent ? Brand.forest : Brand.ink, fontWeight: FontWeight.w600, fontFeatures: _figures)),
-        ]),
-      );
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(children: [
+        Expanded(child: Text(label, style: TextStyle(color: accent ? scheme.primary : scheme.onSurfaceVariant, fontWeight: accent ? FontWeight.w700 : null))),
+        Text(value, style: TextStyle(color: accent ? scheme.primary : scheme.onSurface, fontWeight: FontWeight.w600, fontFeatures: _figures)),
+      ]),
+    );
+  }
 }
 
 class _CartLine extends StatelessWidget {
@@ -254,7 +258,7 @@ class _Stepper extends StatelessWidget {
   final ValueChanged<int> onChanged;
   @override
   Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(border: Border.all(color: Brand.line), borderRadius: BorderRadius.circular(9)),
+        decoration: BoxDecoration(border: Border.all(color: Theme.of(context).dividerColor), borderRadius: BorderRadius.circular(9)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           IconButton(
             visualDensity: VisualDensity.compact,

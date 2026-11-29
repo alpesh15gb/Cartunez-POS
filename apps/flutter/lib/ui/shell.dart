@@ -689,7 +689,7 @@ class _Rail extends StatelessWidget {
                     Text(
                       '${app.business['tradingName'] ?? app.business['legalName'] ?? 'Automotive POS'}',
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Color(0xFFADBBB2), fontSize: 11),
+                      style: const TextStyle(color: Brand.sidebarMuted, fontSize: 11),
                     ),
                   ]),
                 ),
@@ -705,11 +705,11 @@ class _Rail extends StatelessWidget {
                     message: compact ? label : '',
                     waitDuration: const Duration(milliseconds: 400),
                     child: Material(
-                      color: selected ? const Color(0xFF2A3D32) : Colors.transparent,
+                      color: selected ? Brand.sidebarSelection : Colors.transparent,
                       borderRadius: BorderRadius.circular(10),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(10),
-                        hoverColor: const Color(0xFF23342E),
+                        hoverColor: Brand.sidebarHover,
                         onTap: open,
                         child: SizedBox(
                           height: 44,
@@ -721,7 +721,7 @@ class _Rail extends StatelessWidget {
                                 isLabelVisible: showBadge,
                                 backgroundColor: const Color(0xFFF0A43A),
                                 smallSize: 8,
-                                child: Icon(icon, size: 20, color: selected ? Brand.lime : const Color(0xFFC6D0CA)),
+                                child: Icon(icon, size: 20, color: selected ? Brand.tealBright : Brand.sidebarText),
                               ),
                               if (!compact) ...[
                                 const SizedBox(width: 13),
@@ -729,7 +729,7 @@ class _Rail extends StatelessWidget {
                                   child: Text(label,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        color: selected ? const Color(0xFFD8F6AE) : const Color(0xFFC6D0CA),
+                                        color: selected ? Brand.tealBright : Brand.sidebarText,
                                         fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                                       )),
                                 ),
@@ -747,20 +747,20 @@ class _Rail extends StatelessWidget {
             IconButton(
               tooltip: compact ? 'Show labels' : 'Hide labels',
               onPressed: onToggle,
-              icon: Icon(compact ? Icons.chevron_right : Icons.chevron_left, color: const Color(0xFFC6D0CA)),
+              icon: Icon(compact ? Icons.chevron_right : Icons.chevron_left, color: Brand.sidebarText),
             ),
-          const Divider(color: Color(0xFF37463F)),
+          const Divider(color: Brand.sidebarLine),
           Padding(
             padding: EdgeInsets.all(compact ? 12 : 16),
             child: compact
                 ? Tooltip(message: app.branchName(app.session?.branchId),
-                    child: const Icon(Icons.storefront_outlined, color: Color(0xFFA7B6AC)))
+                    child: const Icon(Icons.storefront_outlined, color: Brand.sidebarMuted))
                 : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${app.snapshot['branch']?['name'] ?? app.session?.branchId ?? ''}',
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 3),
                     Text('${app.session?.user['name'] ?? ''} · ${titleCase(app.role)}',
-                        overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFA7B6AC), fontSize: 11)),
+                        overflow: TextOverflow.ellipsis, style: const TextStyle(color: Brand.sidebarMuted, fontSize: 11)),
                   ]),
           ),
         ]),
@@ -935,7 +935,7 @@ class _TopBar extends StatelessWidget {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               app.syncing
                   ? const SizedBox(width: 10, height: 10, child: CircularProgressIndicator(strokeWidth: 1.6))
-                  : Icon(Icons.circle, size: tiny ? 11 : 9, color: app.online ? Brand.forest : const Color(0xFFB46C15),
+                  : Icon(Icons.circle, size: tiny ? 11 : 9, color: app.online ? Theme.of(context).colorScheme.primary : const Color(0xFFB46C15),
                       semanticLabel: app.online ? 'Online' : 'Offline'),
               if (!tiny) ...[
                 const SizedBox(width: 7),
@@ -950,7 +950,7 @@ class _TopBar extends StatelessWidget {
           message: 'Open Sync & audit to confirm or send waiting sales',
           child: ActionChip(
             visualDensity: VisualDensity.compact,
-            backgroundColor: const Color(0xFFFDF3DF),
+            backgroundColor: Brand.warningTint,
             side: BorderSide.none,
             label: Text(
               '${app.pending.length} waiting',

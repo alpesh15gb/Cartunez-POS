@@ -188,9 +188,10 @@ class _ConnectionBanner extends StatelessWidget {
     final m = app.magento;
     if (!app.magentoConnected) {
       return Card(
-        color: const Color(0xFFFFF7E8),
+        color: Brand.warningTint,
         child: ListTile(
           leading: const Icon(Icons.link_off, color: Brand.warning),
+          textColor: Brand.ink,
           title: const Text('Magento is not connected'),
           subtitle: Text(app.isOwner
               ? 'Connect your store to publish parts. Changes you make here are kept and sent once connected.'
@@ -204,7 +205,7 @@ class _ConnectionBanner extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Wrap(spacing: 16, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          const Icon(Icons.storefront_outlined, color: Brand.forest),
+          const Icon(Icons.storefront_outlined, color: Brand.teal),
           Text('${m['baseUrl']}', style: const TextStyle(fontWeight: FontWeight.w700)),
           Text('Stock from ${branch?['name'] ?? m['branchId']} · buffer ${m['defaultBuffer'] ?? 0}', style: Theme.of(context).textTheme.bodySmall),
           // QA #13: a count of published parts, not of stock units.
@@ -251,12 +252,12 @@ class _BulkBar extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(color: Brand.ink, borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(color: Brand.sidebar, borderRadius: BorderRadius.circular(12)),
         child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
           Text('$count selected', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
           const SizedBox(width: 8),
           FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: Brand.lime, foregroundColor: Brand.ink),
+            style: FilledButton.styleFrom(backgroundColor: Brand.tealBright, foregroundColor: Brand.ink),
             onPressed: onPublish,
             icon: const Icon(Icons.cloud_upload_outlined, size: 18),
             label: const Text('Publish'),
@@ -310,10 +311,10 @@ class _ListingTable extends StatelessWidget {
       Widget statusChip(Json? l) {
         final status = websiteStatus(l);
         final (bg, fg) = switch (status) {
-          'On website' => (Brand.mint, Brand.forest),
-          'Error' => (const Color(0xFFFBEBE7), Brand.danger),
-          'Sending…' || 'Removing…' => (const Color(0xFFFDF3DF), Brand.warning),
-          _ => (const Color(0xFFEEF1EF), Brand.muted),
+          'On website' => (Brand.tealTint, Brand.teal),
+          'Error' => (Brand.dangerTint, Brand.danger),
+          'Sending…' || 'Removing…' => (Brand.warningTint, Brand.warning),
+          _ => (Brand.neutralTint, Brand.muted),
         };
         final chip = Container(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
@@ -333,7 +334,7 @@ class _ListingTable extends StatelessWidget {
           key: ValueKey('sale-chip-${l?['productId']}'),
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
           decoration: BoxDecoration(
-            color: state == 'ended' ? const Color(0xFFEEF1EF) : const Color(0xFFFBEBE7),
+            color: state == 'ended' ? Brand.neutralTint : Brand.dangerTint,
             borderRadius: BorderRadius.circular(99),
           ),
           child: Text(label, style: TextStyle(color: state == 'ended' ? Brand.muted : Brand.danger, fontSize: 11.5, fontWeight: FontWeight.w700)),
@@ -348,7 +349,7 @@ class _ListingTable extends StatelessWidget {
           if (off > 0)
             Text.rich(TextSpan(children: [
               TextSpan(text: app.money(pr.mrp), style: const TextStyle(decoration: TextDecoration.lineThrough)),
-              TextSpan(text: '  $off% off', style: const TextStyle(color: Brand.forest, fontWeight: FontWeight.w700)),
+              TextSpan(text: '  $off% off', style: const TextStyle(color: Brand.teal, fontWeight: FontWeight.w700)),
             ]), style: small),
         ]);
       }
@@ -408,7 +409,7 @@ class _ListingTable extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: Column(children: [
           Container(
-            color: const Color(0xFFF2F5F3),
+            color: Theme.of(context).colorScheme.surfaceContainer,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             child: Row(children: [
               Checkbox(value: allSelected, onChanged: (_) => onToggleAll()),
@@ -427,14 +428,14 @@ class _ListingTable extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                 decoration: BoxDecoration(
-                  color: selected.contains(p['id']) ? const Color(0xFFF2F9EA) : null,
-                  border: const Border(top: BorderSide(color: Brand.line)),
+                  color: selected.contains(p['id']) ? Theme.of(context).colorScheme.primaryContainer : null,
+                  border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
                 ),
                 child: Row(children: [
                   Checkbox(value: selected.contains(p['id']), onChanged: (_) => onToggle('${p['id']}')),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: Container(width: 44, height: 44, color: const Color(0xFFEFF3F0), child: PartPhoto(product: p, iconSize: 20)),
+                    child: Container(width: 44, height: 44, color: Theme.of(context).colorScheme.surfaceContainer, child: PartPhoto(product: p, iconSize: 20)),
                   ),
                   const SizedBox(width: 10),
                   Expanded(

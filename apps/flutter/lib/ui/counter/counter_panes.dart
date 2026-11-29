@@ -106,6 +106,7 @@ class PartsList extends StatelessWidget {
     final app = context.appRead;
     final shell = ShellScope.of(context);
     final counter = CounterScope.maybeOf(context);
+    final theme = Theme.of(context);
     return ListenableBuilder(
       listenable: Listenable.merge([shell.search, category, app.catalogState, app.shiftState, app.cartState.terms]),
       builder: (context, _) {
@@ -144,7 +145,10 @@ class PartsList extends StatelessWidget {
               sliver: SliverList.separated(
                 itemCount: parts.length,
                 separatorBuilder: (_, _) => const Divider(height: 1),
-                itemBuilder: (context, i) => PartRow(product: parts[i]),
+                itemBuilder: (context, i) => Material(
+                  color: theme.colorScheme.surface,
+                  child: PartRow(product: parts[i]),
+                ),
               ),
             ),
         ]);
@@ -167,7 +171,7 @@ class PartRow extends StatelessWidget {
     return InkWell(
       onTap: () => addPart(context, product),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -322,7 +326,7 @@ class _CustomerAccountHint extends StatelessWidget {
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Brand.danger)),
             if (advance > 0)
               Text('Advance ${app.money(advance)}',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Brand.forest)),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Brand.teal)),
           ]),
         );
       },
@@ -581,7 +585,7 @@ class PaymentDock extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: exchange && netTotal < 0 ? Brand.forest : null,
+                        color: exchange && netTotal < 0 ? scheme.primary : null,
                         fontWeight: exchange ? FontWeight.w700 : null,
                       ),
                 ),
@@ -598,7 +602,7 @@ class PaymentDock extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.8,
                         fontFeatures: _figures,
-                        color: exchange && netTotal < 0 ? Brand.forest : null,
+                        color: exchange && netTotal < 0 ? scheme.primary : scheme.onSurface,
                       )),
                 ),
               ),

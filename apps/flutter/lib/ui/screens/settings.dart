@@ -95,9 +95,9 @@ class SettingsScreen extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (app.isOwner && incomplete)
         Card(
-          color: const Color(0xFFF2F7EE),
+          color: Theme.of(context).colorScheme.primaryContainer,
           child: ListTile(
-            leading: const Icon(Icons.storefront, color: Brand.forest),
+            leading: Icon(Icons.storefront, color: Theme.of(context).colorScheme.onPrimaryContainer),
             title: const Text('Finish setting up your shop'),
             subtitle: const Text('Add the legal business name and address. They are printed on every receipt.'),
             trailing: FilledButton(onPressed: () => editBusiness(context), child: const Text('Add details')),

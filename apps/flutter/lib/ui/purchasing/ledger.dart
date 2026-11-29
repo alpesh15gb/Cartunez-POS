@@ -61,7 +61,7 @@ class _LedgerDialogState extends State<_LedgerDialog> {
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Container(
                 padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: Brand.mint, borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainer, borderRadius: BorderRadius.circular(12)),
                 child: Row(children: [
                   Expanded(child: Text('${party['phone'] ?? ''}')),
                   Text(balanceText(app, widget.kind, balance), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: balanceColor(balance))),
@@ -112,7 +112,7 @@ class _LedgerDialogState extends State<_LedgerDialog> {
                             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                               Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                                 Text(debit > 0 ? '+ ${app.money(debit)}' : '− ${app.money(credit)}',
-                                    style: TextStyle(color: debit > 0 ? Brand.danger : Brand.forest, fontWeight: FontWeight.w600)),
+                                    style: TextStyle(color: debit > 0 ? Brand.danger : Brand.teal, fontWeight: FontWeight.w600)),
                                 Text('Bal. ${app.money(e['balance'])}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                               ]),
                               if (payment && e['reversible'] != false && app.isManager)

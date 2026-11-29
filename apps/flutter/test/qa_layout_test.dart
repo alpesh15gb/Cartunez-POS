@@ -252,7 +252,7 @@ void main() {
     app.reply = (_) => {'rows': [], 'total': 0};
     await _open(tester, app, '/people/collections', const Size(1163, 900));
     final total = tester.widget<Text>(find.byKey(const ValueKey('collections-total')));
-    expect(total.style?.color, Brand.forest);
+    expect(total.style?.color, Brand.teal);
   });
 
   testWidgets('QA #15 warranty links its prerequisite to Returns & exchange', (tester) async {

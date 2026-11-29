@@ -467,7 +467,7 @@ class DataList extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: Column(children: [
           Container(
-            color: const Color(0xFFF5F8F6),
+            color: Theme.of(context).colorScheme.surfaceContainer,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
             child: Row(children: [
               for (final col in columns)
@@ -476,7 +476,7 @@ class DataList extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.only(right: 10),
                     child: Text(col.label, textAlign: col.numeric ? TextAlign.right : TextAlign.left,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Brand.muted)),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
                   ),
                 ),
               if (actions != null) SizedBox(width: actionWidth),
@@ -524,7 +524,7 @@ class EmptyState extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 36),
         child: Center(
           child: Column(children: [
-            Icon(icon, size: 40, color: const Color(0xFF9CB1A5)),
+            Icon(icon, size: 40, color: Theme.of(context).colorScheme.outline),
             const SizedBox(height: 10),
             Text(message, style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center),
             if (action != null) ...[const SizedBox(height: 12), action!],
@@ -540,11 +540,11 @@ class StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final key = label.toLowerCase();
     final (bg, fg) = switch (key) {
-      'voided' || 'rejected' || 'returned' || 'disabled' || 'out of stock' => (const Color(0xFFFBEBE7), Brand.danger),
+      'voided' || 'rejected' || 'returned' || 'disabled' || 'out of stock' => (Brand.dangerTint, Brand.danger),
       'partially returned' || 'partial' || 'open' || 'sent' || 'dispatched' || 'low' || 'awaiting payment' =>
-        (const Color(0xFFFDF3DF), Brand.warning),
-      'closed' || 'settled' || 'received' => (const Color(0xFFEEF1EF), Brand.muted),
-      _ => (Brand.mint, Brand.forest),
+        (Brand.warningTint, Brand.warning),
+      'closed' || 'settled' || 'received' => (Brand.neutralTint, Brand.muted),
+      _ => (Brand.tealTint, Brand.teal),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
@@ -563,7 +563,7 @@ class Metric extends StatelessWidget {
         child: Container(
           width: 200,
           padding: const EdgeInsets.all(16),
-          decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFF77AD91), width: 3))),
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: Theme.of(context).colorScheme.primary, width: 3))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(label, style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 6),

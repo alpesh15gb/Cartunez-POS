@@ -402,7 +402,7 @@ class CloseShiftDialogState extends State<CloseShiftDialog> {
               _Line(
                 'Difference',
                 !started || variance == null ? '—' : '${variance > 0 ? '+' : ''}${app.money(variance)}${variance == 0 ? '' : variance > 0 ? ' over' : ' short'}',
-                color: !started || variance == null || variance == 0 ? (started ? Brand.forest : null) : Brand.danger,
+                color: !started || variance == null || variance == 0 ? (started ? Brand.teal : null) : Brand.danger,
                 strong: true,
                 key: const ValueKey('variance'),
               ),

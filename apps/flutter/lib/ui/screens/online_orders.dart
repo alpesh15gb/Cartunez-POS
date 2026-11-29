@@ -22,10 +22,10 @@ const _orderStates = {
 Widget _orderChip(String state) {
   final label = _orderStates[state] ?? state;
   final (bg, fg) = switch (state) {
-    'sold' => (Brand.mint, Brand.forest),
-    'awaiting' || 'unmatched' => (const Color(0xFFFBEBE7), Brand.danger),
-    'reserved' => (const Color(0xFFFDF3DF), Brand.warning),
-    _ => (const Color(0xFFEEF1EF), Brand.muted),
+    'sold' => (Brand.tealTint, Brand.teal),
+    'awaiting' || 'unmatched' => (Brand.dangerTint, Brand.danger),
+    'reserved' => (Brand.warningTint, Brand.warning),
+    _ => (Brand.neutralTint, Brand.muted),
   };
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
@@ -119,9 +119,10 @@ class _OnlineOrdersScreenState extends State<OnlineOrdersScreen> {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (!app.magentoConnected)
             const Card(
-              color: Color(0xFFFFF7E8),
+              color: Brand.warningTint,
               child: ListTile(
                 leading: Icon(Icons.link_off, color: Brand.warning),
+                textColor: Brand.ink,
                 title: Text('Magento is not connected'),
                 subtitle: Text('Connect the store in Settings to receive online orders.'),
               ),
@@ -131,7 +132,7 @@ class _OnlineOrdersScreenState extends State<OnlineOrdersScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Wrap(spacing: 16, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  const Icon(Icons.shopping_bag_outlined, color: Brand.forest),
+                  const Icon(Icons.shopping_bag_outlined, color: Brand.teal),
                   Text(
                     check?['at'] == null ? 'Orders are read from Magento every minute.' : 'Last checked ${formatDate(check!['at'] as String?)}',
                     style: const TextStyle(fontWeight: FontWeight.w600),
@@ -284,7 +285,7 @@ class _OnlineOrderDialogState extends State<_OnlineOrderDialog> {
             for (final l in lines)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: const BoxDecoration(border: Border(top: BorderSide(color: Brand.line))),
+                decoration: BoxDecoration(border: Border(top: BorderSide(color: Theme.of(context).dividerColor))),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

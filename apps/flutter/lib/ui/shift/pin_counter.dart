@@ -313,7 +313,7 @@ class _PinSignInState extends State<PinSignIn> {
                   padding: const EdgeInsets.all(8),
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                     CircleAvatar(
-                      backgroundColor: Brand.lime,
+                      backgroundColor: Brand.tealBright,
                       foregroundColor: Brand.ink,
                       child: Text(initials('${user['name']}'), style: const TextStyle(fontWeight: FontWeight.w800)),
                     ),

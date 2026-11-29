@@ -429,7 +429,7 @@ class CheckoutDialogState extends State<CheckoutDialog> {
                   else if (viaQr && confirmed)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: Text('Confirmed on the UPI QR screen.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Brand.forest)),
+                      child: Text('Confirmed on the UPI QR screen.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Brand.teal)),
                     ),
                 ]),
               ),
@@ -481,16 +481,16 @@ class CheckoutDialogState extends State<CheckoutDialog> {
               duration: const Duration(milliseconds: 180),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: due > 0 ? const Color(0xFFFBEBE7) : Brand.mint,
+                color: due > 0 ? Brand.dangerTint : Brand.tealTint,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(children: [
                 Expanded(
                   child: Text(due > 0 ? 'Still due' : 'Change to give',
-                      style: TextStyle(fontWeight: FontWeight.w700, color: due > 0 ? Brand.danger : Brand.forest)),
+                      style: TextStyle(fontWeight: FontWeight.w700, color: due > 0 ? Brand.danger : Brand.teal)),
                 ),
                 Text(app.money(due > 0 ? due : -due),
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: due > 0 ? Brand.danger : Brand.forest, fontFeatures: const [FontFeature.tabularFigures()])),
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: due > 0 ? Brand.danger : Brand.teal, fontFeatures: const [FontFeature.tabularFigures()])),
               ]),
             ),
             if (statusError != null)

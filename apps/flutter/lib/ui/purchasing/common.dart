@@ -36,7 +36,7 @@ String balanceText(AppState app, String kind, int balance) {
   return balance > 0 ? 'Owes ${app.money(balance)}' : 'Advance ${app.money(-balance)}';
 }
 
-Color balanceColor(int balance) => balance > 0 ? Brand.danger : balance < 0 ? Brand.forest : Brand.muted;
+Color balanceColor(int balance) => balance > 0 ? Brand.danger : balance < 0 ? Brand.teal : Brand.muted;
 
 Widget sumRow(String label, String value, {bool bold = false}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),

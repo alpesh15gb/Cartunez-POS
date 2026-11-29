@@ -59,10 +59,10 @@ bool canShip(Json order) {
 
 Widget stageChip(String stage) {
   final (bg, fg) = switch (stage) {
-    'Delivered' || 'Shipped' => (Brand.mint, Brand.forest),
-    'Shipment not sent' || 'Credit note needed' => (const Color(0xFFFBEBE7), Brand.danger),
-    'Packed' || 'Sending shipment' => (const Color(0xFFFDF3DF), Brand.warning),
-    _ => (const Color(0xFFEEF1EF), Brand.muted),
+    'Delivered' || 'Shipped' => (Brand.tealTint, Brand.teal),
+    'Shipment not sent' || 'Credit note needed' => (Brand.dangerTint, Brand.danger),
+    'Packed' || 'Sending shipment' => (Brand.warningTint, Brand.warning),
+    _ => (Brand.neutralTint, Brand.muted),
   };
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),

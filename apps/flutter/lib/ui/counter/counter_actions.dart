@@ -354,7 +354,7 @@ class StockCaution extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(color: const Color(0xFFFDF3DF), borderRadius: BorderRadius.circular(6)),
+        decoration: BoxDecoration(color: Brand.warningTint, borderRadius: BorderRadius.circular(6)),
         child: Text(message, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Brand.warning)),
       );
 }

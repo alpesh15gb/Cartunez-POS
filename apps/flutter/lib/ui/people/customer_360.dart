@@ -131,7 +131,7 @@ class Customer360View extends StatelessWidget {
       LayoutBuilder(builder: (context, c) {
         final figures = [
           _Figure('Balance', balanceText(app, 'customers', balance), color: balanceColor(balance)),
-          if (advance > 0) _Figure('Advance held', app.money(advance), color: Brand.forest),
+          if (advance > 0) _Figure('Advance held', app.money(advance), color: Brand.teal),
           _Figure('Credit limit', limit == null ? 'No limit' : app.money(limit),
               sub: limit == null ? null : '${app.money(summary['creditAvailable'] as int? ?? 0)} left'),
           _Figure('Bills', '${stats['bills'] ?? 0}', sub: 'Spent ${app.money(stats['spent'] as num? ?? 0)}'),

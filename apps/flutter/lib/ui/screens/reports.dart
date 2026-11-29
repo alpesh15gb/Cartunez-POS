@@ -354,7 +354,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         Chip(avatar: const Icon(Icons.store_outlined, size: 18), label: Text(branch), visualDensity: VisualDensity.compact),
         Row(mainAxisSize: MainAxisSize.min, children: [
           FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: Brand.forestDark, foregroundColor: Colors.white),
+            style: FilledButton.styleFrom(backgroundColor: Brand.tealDeep, foregroundColor: Colors.white),
             onPressed: busy ? null : () => run(),
             icon: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.play_arrow),
             label: const Text('Run report'),

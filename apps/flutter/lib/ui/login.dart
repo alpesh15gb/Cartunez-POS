@@ -154,7 +154,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
-                    child: Text(_error!, style: const TextStyle(color: Brand.danger, fontWeight: FontWeight.w600)),
+                    child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w600)),
                   ),
                 const SizedBox(height: 18),
                 if (_counter != null)
@@ -169,7 +169,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 FilledButton(
                   onPressed: _busy ? null : _submit,
                   child: _busy
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                       : const Text('Sign in'),
                 ),
               ]),
@@ -184,11 +184,11 @@ class _LoginScreenState extends State<LoginScreen> {
       RichText(
         text: const TextSpan(
           style: TextStyle(fontSize: 52, fontWeight: FontWeight.w800, letterSpacing: -2.4, color: Colors.white),
-          children: [TextSpan(text: 'Cartunez'), TextSpan(text: '.', style: TextStyle(color: Brand.lime))],
+          children: [TextSpan(text: 'Cartunez'), TextSpan(text: '.', style: TextStyle(color: Brand.tealBright))],
         ),
       ),
       const SizedBox(height: 8),
-      const Text('Parts counter, stock and billing.', style: TextStyle(color: Color(0xFFB1C9BF), fontSize: 18)),
+      const Text('Parts counter, stock and billing.', style: TextStyle(color: Brand.sidebarText, fontSize: 18)),
     ]);
     return Scaffold(
       backgroundColor: Brand.sidebar,
@@ -217,7 +217,7 @@ class BrandMark extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(color: Brand.lime, borderRadius: BorderRadius.circular(size * 0.26)),
+        decoration: BoxDecoration(color: Brand.tealBright, borderRadius: BorderRadius.circular(size * 0.26)),
         child: CustomPaint(painter: _MarkPainter()),
       );
 }
@@ -225,7 +225,7 @@ class BrandMark extends StatelessWidget {
 class _MarkPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = const Color(0xFF1D3429);
+    final paint = Paint()..color = Brand.sidebar;
     final w = size.width;
     for (final (x, h) in [(0.24, 0.44), (0.42, 0.31), (0.60, 0.44)]) {
       final path = Path()

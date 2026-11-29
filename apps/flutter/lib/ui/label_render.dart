@@ -200,7 +200,7 @@ class _LabelPainter extends CustomPainter {
           RRect.fromRectAndRadius(rect, Radius.circular(1.2 * scale)),
           Paint()
             ..style = PaintingStyle.stroke
-            ..color = const Color(0xFFCBD5CF));
+            ..color = const Color(0xFFBFCBDD));
       if (plans.isEmpty) continue;
       final plan = plans[c % plans.length];
       for (final e in plan.elements) {
@@ -217,7 +217,7 @@ class _LabelPainter extends CustomPainter {
             Paint()
               ..style = PaintingStyle.stroke
               ..strokeWidth = 1.5
-              ..color = const Color(0xFF117755),
+              ..color = const Color(0xFF0F766E),
           );
         }
       }

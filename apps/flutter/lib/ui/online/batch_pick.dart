@@ -69,7 +69,7 @@ class _BatchPickPageState extends State<BatchPickPage> {
                   for (final o in orders)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.inventory_2_outlined, color: Brand.forest),
+                      leading: const Icon(Icons.inventory_2_outlined, color: Brand.teal),
                       title: Text('#${o['number']} · ${o['customer']}'),
                       subtitle: Text('${(o['lines'] as List).length} item line(s)'),
                       trailing: const Icon(Icons.chevron_right),

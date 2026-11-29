@@ -115,7 +115,7 @@ class ShiftsScreen extends StatelessWidget {
               Col('Difference', (s) => s['closedAt'] == null
                   ? const Text('—')
                   : Text(app.money(s['variance'] as num?),
-                      style: TextStyle(color: (s['variance'] ?? 0) == 0 ? Brand.forest : Brand.danger, fontWeight: FontWeight.w700)),
+                      style: TextStyle(color: (s['variance'] ?? 0) == 0 ? Brand.teal : Brand.danger, fontWeight: FontWeight.w700)),
                   numeric: true),
               Col('Status', (s) => StatusChip(s['closedAt'] == null ? 'Open' : 'Closed')),
             ],

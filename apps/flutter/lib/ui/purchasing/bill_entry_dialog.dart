@@ -340,7 +340,7 @@ class _BillDialogState extends State<_BillDialog> {
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: Brand.mint, borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.primaryContainer, borderRadius: BorderRadius.circular(12)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 sumRow('Items', app.money(t.subtotal)),
                 if (gst) sumRow(interState ? 'IGST' : 'GST (CGST + SGST)', app.money(t.tax)),

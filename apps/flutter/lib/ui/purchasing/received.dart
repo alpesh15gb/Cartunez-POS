@@ -112,10 +112,10 @@ class _ReceivedGoodsDialogState extends State<ReceivedGoodsDialog> {
   Widget _syncChip(String? state) {
     final label = _syncLabels[state] ?? (state ?? 'Checking…');
     final (bg, fg) = switch (state) {
-      'synced' => (Brand.mint, Brand.forest),
-      'error' => (const Color(0xFFFBEBE7), Brand.danger),
-      'queued' || 'pending' => (const Color(0xFFFDF3DF), Brand.warning),
-      _ => (const Color(0xFFEEF1EF), Brand.muted),
+      'synced' => (Brand.tealTint, Brand.teal),
+      'error' => (Brand.dangerTint, Brand.danger),
+      'queued' || 'pending' => (Brand.warningTint, Brand.warning),
+      _ => (Brand.neutralTint, Brand.muted),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
@@ -143,14 +143,14 @@ class _ReceivedGoodsDialogState extends State<ReceivedGoodsDialog> {
             Container(
               padding: const EdgeInsets.all(12),
               margin: const EdgeInsets.only(bottom: 8),
-              decoration: BoxDecoration(color: const Color(0xFFFBEBE7), borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(color: Brand.dangerTint, borderRadius: BorderRadius.circular(10)),
               child: Text('$hikes part(s) cost more than last time. Check the selling price.',
                   style: const TextStyle(color: Brand.danger, fontWeight: FontWeight.w700)),
             ),
           for (final l in widget.lines)
             Container(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Brand.line))),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor))),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   Expanded(child: Text('${l['quantity']} × ${app.productName('${l['productId']}')}', style: const TextStyle(fontWeight: FontWeight.w600))),

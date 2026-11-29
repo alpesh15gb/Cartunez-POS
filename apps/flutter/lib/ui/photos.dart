@@ -25,7 +25,7 @@ class PartPhoto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.app;
-    final placeholder = Icon(Icons.settings_outlined, size: iconSize, color: const Color(0xFF8FA99B));
+    final placeholder = Icon(Icons.settings_outlined, size: iconSize, color: Theme.of(context).colorScheme.outline);
     final id = imageId ?? app.photosOf('${product['id']}').firstOrNull?['id'] as String?;
     if (id != null) {
       return FutureBuilder<Uint8List>(
@@ -33,7 +33,7 @@ class PartPhoto extends StatelessWidget {
         builder: (context, snap) => snap.hasData
             ? Image.memory(snap.data!, fit: fit, gaplessPlayback: true, errorBuilder: (_, _, _) => placeholder)
             // A still placeholder while loading: no spinners flickering through long lists.
-            : Center(child: snap.hasError ? placeholder : Icon(Icons.image_outlined, size: iconSize * 0.7, color: const Color(0xFFB9C9BF))),
+            : Center(child: snap.hasError ? placeholder : Icon(Icons.image_outlined, size: iconSize * 0.7, color: Theme.of(context).colorScheme.outline)),
       );
     }
     final icon = '${product['icon'] ?? ''}';
@@ -244,7 +244,7 @@ class _PhotosDialogState extends State<_PhotosDialog> {
                     borderRadius: BorderRadius.circular(10),
                     child: Container(
                       height: 120,
-                      color: const Color(0xFFEFF3F0),
+                      color: Theme.of(context).colorScheme.surfaceContainer,
                       child: Stack(fit: StackFit.expand, children: [
                         PartPhoto(product: widget.product, imageId: '${photo['id']}'),
                         if (i == 0) const Positioned(left: 6, top: 6, child: StatusChip('Main')),

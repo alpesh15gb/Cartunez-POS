@@ -347,17 +347,17 @@ class _PickPackPageState extends State<PickPackPage> {
                   margin: const EdgeInsets.only(top: 12),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: messageIsError ? const Color(0xFFFBEBE7) : Brand.mint,
+                    color: messageIsError ? Brand.dangerTint : Brand.tealTint,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Text(message!, style: TextStyle(color: messageIsError ? Brand.danger : Brand.forest, fontWeight: FontWeight.w600)),
+                  child: Text(message!, style: TextStyle(color: messageIsError ? Brand.danger : Brand.teal, fontWeight: FontWeight.w600)),
                 ),
               if (creditNoteNeeded(o) case final flag?)
                 Container(
                   key: const ValueKey('credit-note-needed'),
                   margin: const EdgeInsets.only(top: 12),
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: const Color(0xFFFBEBE7), borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(color: Brand.dangerTint, borderRadius: BorderRadius.circular(10)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     const Text('Credit note needed', style: TextStyle(color: Brand.danger, fontWeight: FontWeight.w800)),
                     Text('The website cancelled or refunded ${[
@@ -424,7 +424,7 @@ class _PickPackPageState extends State<PickPackPage> {
                     child: Padding(
                       padding: const EdgeInsets.all(12),
                       child: Row(children: [
-                        const Icon(Icons.local_shipping_outlined, color: Brand.forest),
+                        const Icon(Icons.local_shipping_outlined, color: Brand.teal),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -442,7 +442,7 @@ class _PickPackPageState extends State<PickPackPage> {
                       padding: const EdgeInsets.all(12),
                       child: Row(children: [
                         Icon(_picked(l) == toPickQty(l) ? Icons.check_circle : Icons.radio_button_unchecked,
-                            color: _picked(l) == toPickQty(l) ? Brand.forest : Brand.muted),
+                            color: _picked(l) == toPickQty(l) ? Brand.teal : Brand.muted),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -529,7 +529,7 @@ class _PickPackPageState extends State<PickPackPage> {
                   'cancelled' => '${shipment['error'] ?? 'Nothing is left to ship on Magento.'}',
                   'failed' => 'Magento did not accept it after several tries: ${shipment['error']}',
                   _ => 'Not sent yet (${shipment['attempts'] ?? 0} tries): ${shipment['error']}. It is retried automatically.',
-                }, style: TextStyle(color: shipment['state'] == 'sent' ? Brand.forest : shipment['state'] == 'queued' ? null : Brand.danger)),
+                }, style: TextStyle(color: shipment['state'] == 'sent' ? Brand.teal : shipment['state'] == 'queued' ? null : Brand.danger)),
                 if (shipment['state'] != 'sent' && shipment['state'] != 'cancelled' && creditNoteNeeded(o) == null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -548,7 +548,7 @@ class _PickPackPageState extends State<PickPackPage> {
               if (f['status'] == 'delivered')
                 Padding(
                   padding: const EdgeInsets.only(top: 16),
-                  child: Text('Delivered ${formatDate(f['deliveredAt'])}.', style: const TextStyle(color: Brand.forest, fontWeight: FontWeight.w700)),
+                  child: Text('Delivered ${formatDate(f['deliveredAt'])}.', style: const TextStyle(color: Brand.teal, fontWeight: FontWeight.w700)),
                 ),
               const SizedBox(height: 24),
               Align(
