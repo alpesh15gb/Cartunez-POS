@@ -12,6 +12,9 @@ class SyncState extends ChangeNotifier {
   bool online = false;
   Future<void>? _syncTask;
   bool get syncing => _syncTask != null;
+  /// Dedicated notifier for top-bar sync indicator and sync buttons so starting/ending
+  /// a background sync never rebuilds the entire application tree.
+  final ValueNotifier<bool> syncingNotifier = ValueNotifier(false);
   Session? session;
   Json connection = {'api': 'https://pos.cartunez.in/api/v1', 'organizationId': '', 'branchId': ''};
   Json snapshot = {};
@@ -24,8 +27,30 @@ class SyncState extends ChangeNotifier {
   final messages = StreamController<String>.broadcast();
   void toast(String text) => messages.add(text);
 
-  Json get settings => Map<String, dynamic>.from(snapshot['settings'] as Map? ?? {});
-  List<Json> list(String key) => _jsonList(snapshot[key]);
+  Object? _settingsSource;
+  Json _settingsCache = const <String, dynamic>{};
+  final Map<String, Object?> _listSource = {};
+  final Map<String, List<Json>> _listCache = {};
+
+  Json get settings {
+    final raw = snapshot['settings'];
+    if (raw is! Map) return <String, dynamic>{};
+    if (!identical(_settingsSource, raw)) {
+      _settingsSource = raw;
+      _settingsCache = raw is Json ? raw : Map<String, dynamic>.from(raw);
+    }
+    return _settingsCache;
+  }
+
+  List<Json> list(String key) {
+    final raw = snapshot[key];
+    if (raw is! List || raw.isEmpty) return <Json>[];
+    if (!identical(_listSource[key], raw)) {
+      _listSource[key] = raw;
+      _listCache[key] = _jsonList(raw);
+    }
+    return List<Json>.of(_listCache[key]!);
+  }
 
   Object? _seenSnapshot;
   int _seenPending = 0;
@@ -80,12 +105,18 @@ class SyncState extends ChangeNotifier {
       sessionProblem = 'Sign in again to open your saved register.';
     }
     if (session != null) {
-      final workspace = await _store.read(session!.scope);
+      final results = await Future.wait([
+        _store.read(session!.scope),
+        _store.read('${session!.scope}:cart'),
+      ]);
+      final workspace = results[0];
+      final savedCart = results[1];
       if (workspace is Map) {
         snapshot = Map<String, dynamic>.from(workspace['snapshot'] as Map? ?? {});
         pending = _jsonList(workspace['pending']);
         lastSync = workspace['lastSync'] as String?;
-        if (workspace['cart'] is Map) _app.cartState._restore(Map<String, dynamic>.from(workspace['cart'] as Map));
+        final cartMap = savedCart is Map ? savedCart : (workspace['cart'] is Map ? workspace['cart'] as Map : null);
+        if (cartMap != null) _app.cartState._restore(Map<String, dynamic>.from(cartMap));
       } else {
         session = null;
       }
@@ -108,8 +139,13 @@ class SyncState extends ChangeNotifier {
       'snapshot': snapshot,
       'pending': pending,
       'lastSync': lastSync,
-      'cart': _app.cartState.cart,
     });
+  }
+
+  Future<void> _saveCart() async {
+    final s = session;
+    if (s == null) return;
+    await _store.write('${s.scope}:cart', _app.cartState.cart);
   }
 
   // ---------- session ----------
@@ -144,28 +180,48 @@ class SyncState extends ChangeNotifier {
     connection = {'api': address, 'organizationId': organizationId, 'branchId': branchId};
     await _store.write('connection', connection);
     final boot = await request(address, next.token, '/bootstrap') as Map;
-    final previous = await _store.read(next.scope);
+    final previousResults = await Future.wait([
+      _store.read(next.scope),
+      _store.read('${next.scope}:cart'),
+    ]);
+    final previous = previousResults[0];
+    final previousCart = previousResults[1];
     _app.catalogState._photoCache.clear();
+    _app.catalogState._resolvedPhotos.clear();
+    _listSource.clear();
+    _listCache.clear();
+    _settingsSource = null;
     session = next;
     snapshot = Map<String, dynamic>.from(boot);
     pending = previous is Map ? _jsonList(previous['pending']) : [];
-    _app.cartState._restore(previous is Map && previous['cart'] is Map
-        ? Map<String, dynamic>.from(previous['cart'] as Map)
+    final restoredCart = previousCart is Map
+        ? previousCart
+        : (previous is Map && previous['cart'] is Map ? previous['cart'] as Map : null);
+    _app.cartState._restore(restoredCart != null
+        ? Map<String, dynamic>.from(restoredCart)
         : emptyCart());
     lastSync = DateTime.now().toIso8601String();
     online = true;
     sessionProblem = null;
-    await _store.write('session', next.toJson());
-    await _saveWorkspace();
+    await Future.wait([
+      _store.write('session', next.toJson()),
+      _saveWorkspace(),
+      _saveCart(),
+    ]);
     _startTimer();
     _changed();
   }
 
   Future<void> logout() async {
-    final saved = _saveWorkspace();
+    final saved = Future.wait([_saveWorkspace(), _saveCart()]);
     _timer?.cancel();
     _app.catalogState._photoCache.clear();
+    _app.catalogState._resolvedPhotos.clear();
+    _listSource.clear();
+    _listCache.clear();
+    _settingsSource = null;
     _syncTask = null;
+    syncingNotifier.value = false;
     online = false;
     lastSync = null;
     session = null;
@@ -200,18 +256,19 @@ class SyncState extends ChangeNotifier {
     }
     final task = _refresh(s, loud);
     _syncTask = task;
-    _changed();
+    syncingNotifier.value = true;
     try {
       await task;
     } finally {
       if (identical(_syncTask, task)) {
         _syncTask = null;
-        _changed();
+        syncingNotifier.value = false;
       }
     }
   }
 
   Future<void> _refresh(Session s, bool loud) async {
+    var changedPending = false;
     try {
       for (final item in List<Json>.from(pending)) {
         if (!identical(session, s)) return;
@@ -224,35 +281,66 @@ class SyncState extends ChangeNotifier {
           if (!identical(session, s)) return;
           item['postedInvoice'] = invoice;
           pending.remove(item);
+          changedPending = true;
         } on ApiError catch (error) {
           if (!error.rejected) rethrow;
           if (!identical(session, s)) return;
           item['error'] = error.message;
+          changedPending = true;
         }
       }
       final boot = await request(s.api, s.token, '/bootstrap') as Map;
       if (!identical(session, s)) return;
-      snapshot = Map<String, dynamic>.from(boot);
-      if (boot['user'] is Map) s.user = {...s.user, ...Map<String, dynamic>.from(boot['user'] as Map)};
+      final wasOnline = online;
+      final wasProblem = sessionProblem;
+      final bootChanged = !_sameBoot(snapshot, boot);
+      if (bootChanged) {
+        snapshot = Map<String, dynamic>.from(boot);
+        if (boot['user'] is Map) s.user = {...s.user, ...Map<String, dynamic>.from(boot['user'] as Map)};
+      }
       lastSync = DateTime.now().toIso8601String();
       online = true;
       sessionProblem = null;
-      try {
-        await _saveWorkspace();
-      } catch (_) {
-        _app.toast('Register refreshed, but local storage is full or unavailable. Check free space on this counter.');
-        return;
+      if (bootChanged || changedPending) {
+        try {
+          await _saveWorkspace();
+        } catch (_) {
+          _app.toast('Register refreshed, but local storage is full or unavailable. Check free space on this counter.');
+          _changed();
+          return;
+        }
+      }
+      if (bootChanged || changedPending) {
+        _changed();
+      } else if (!wasOnline || wasProblem != null) {
+        notifyListeners();
       }
       if (loud) _app.toast('Up to date.');
     } on ApiError catch (error) {
       if (!identical(session, s)) return;
+      final wasOnline = online;
       online = false;
       if (error.status == 401) {
         sessionProblem = 'Your session has ended. Sign in again to open your saved register.';
         await _app.logout();
+      } else if (wasOnline || changedPending) {
+        if (changedPending) {
+          _changed();
+        } else {
+          notifyListeners();
+        }
       }
     } on OfflineError {
-      if (identical(session, s)) online = false;
+      if (!identical(session, s)) return;
+      final wasOnline = online;
+      online = false;
+      if (wasOnline || changedPending) {
+        if (changedPending) {
+          _changed();
+        } else {
+          notifyListeners();
+        }
+      }
     }
   }
 
@@ -316,10 +404,43 @@ class SyncState extends ChangeNotifier {
   @override
   void dispose() {
     _timer?.cancel();
+    syncingNotifier.dispose();
     messages.close();
     super.dispose();
   }
 }
 
-List<Json> _jsonList(Object? value) =>
-    (value as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+bool _sameBoot(Map a, Map b) {
+  if (identical(a, b)) return true;
+  final aCount = a.containsKey('lastSync') ? a.length - 1 : a.length;
+  final bCount = b.containsKey('lastSync') ? b.length - 1 : b.length;
+  if (aCount != bCount) return false;
+  for (final entry in a.entries) {
+    if (entry.key == 'lastSync') continue;
+    if (!b.containsKey(entry.key) || !_deepEquals(entry.value, b[entry.key])) return false;
+  }
+  return true;
+}
+
+bool _deepEquals(Object? a, Object? b) {
+  if (identical(a, b)) return true;
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (!b.containsKey(entry.key) || !_deepEquals(entry.value, b[entry.key])) return false;
+    }
+    return true;
+  }
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_deepEquals(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  return a == b;
+}
+
+List<Json> _jsonList(Object? value) => (value as List? ?? const [])
+    .map((e) => e is Json ? e : Map<String, dynamic>.from(e as Map))
+    .toList();

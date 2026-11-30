@@ -192,10 +192,14 @@ Future<void> startReturn(BuildContext context, Json invoice, {VoidCallback? onRe
   }
 }
 
+bool _openingInvoiceReturn = false;
+
 /// Opens a return from an invoice already on this device (Invoices list).
 Future<void> startReturnForInvoice(BuildContext context, Json invoice) async {
+  if (_openingInvoiceReturn) return;
   final app = context.appRead;
   if (!app.online) return app.toast('Reconnect to take a return.');
+  _openingInvoiceReturn = true;
   try {
     final found = (await findReturnable(app, '${invoice['number']}')).where((r) => r['id'] == invoice['id']);
     if (!context.mounted) return;
@@ -203,6 +207,8 @@ Future<void> startReturnForInvoice(BuildContext context, Json invoice) async {
     await startReturn(context, found.first);
   } catch (e) {
     app.toast(errorText(e));
+  } finally {
+    _openingInvoiceReturn = false;
   }
 }
 

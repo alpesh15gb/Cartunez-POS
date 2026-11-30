@@ -6,10 +6,13 @@ import '../../core/files.dart';
 
 import '../../core/billing.dart';
 import '../../main.dart';
+import '../../state/app_state.dart';
+import '../shift/shift_summary.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../widgets/data_grid.dart';
 import 'accounting_exports.dart';
+import 'inventory.dart' show editProduct;
 import 'receipt.dart';
 import 'tender_comparison.dart';
 
@@ -43,6 +46,7 @@ const _reportColumns = {
   'purchase-receipts': ['date', 'source', 'sku', 'supplier', 'location', 'quantity', 'cost', 'landedCost', 'total'], // QA #2: source = Goods receipt / PO bill / Supplier bill
   'cash-movements': ['createdAt', 'userId', 'direction', 'amount', 'reason'],
   'tenders': ['type', 'collected', 'refunded', 'net', 'accountApplied', 'accountReturned'],
+  'fitment': ['number', 'date', 'sku', 'status', 'reason', 'quantity', 'total'],
 };
 // QA #12: sales KPIs say whether they are before or after discount. The
 // same names head the CSV / Excel columns ([salesKpiLabels]; the API keeps
@@ -54,6 +58,7 @@ const salesKpiLabels = {
 
 /// Reports whose exports use [salesKpiLabels] for their column headings.
 const salesKpiReports = {'daily-sales', 'sales'};
+const movementLabels = {'quantity': 'Net units', 'revenue': 'Net billed'};
 const tenderLabels = {'collected':'Money collected','refunded':'Money refunded','net':'Net money',
   'accountApplied':'Non-cash settlement','accountReturned':'Non-cash credit','accountNet':'Net non-cash settlement'};
 
@@ -130,11 +135,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
   /// and paged in the grid; a bigger one is paged by the server.
   static const pageSize = 250;
 
+  List<String> _allowedReports(AppState app) =>
+      _reports.where((r) => app.isManager || _stockReports.contains(r)).toList();
+
   @override
   void initState() {
     super.initState();
-    if (_reports.contains(widget.initial)) name = widget.initial!;
-    final now = context.appRead.businessTime(DateTime.now());
+    final app = context.appRead;
+    final allowed = _allowedReports(app);
+    name = widget.initial != null && allowed.contains(widget.initial) ? widget.initial! : allowed.first;
+    final now = app.businessTime(DateTime.now());
     final end = DateTime(now.year, now.month, now.day);
     // QA #12: open on today and run the report straight away, so the screen
     // never starts as filters over a blank area.
@@ -148,19 +158,38 @@ class _ReportsScreenState extends State<ReportsScreen> {
   void didUpdateWidget(ReportsScreen old) {
     super.didUpdateWidget(old);
     final next = widget.initial;
-    if (next != old.initial && next != null && next != name && _reports.contains(next)) changeFilter(() => name = next);
+    final allowed = _allowedReports(context.appRead);
+    if (next != old.initial && next != null && next != name && allowed.contains(next)) {
+      _selectReport(next);
+    }
   }
 
   String columnLabel(String key) {
     if (name == 'tenders') return tenderLabels[key] ?? reportLabel(key);
-    if (name == 'fast-moving' || name == 'slow-moving') {
-      if (key == 'quantity') return 'Net units';
-      if (key == 'revenue') return 'Net billed';
-    }
+    if (name == 'fast-moving' || name == 'slow-moving') return movementLabels[key] ?? reportLabel(key);
     return reportLabel(key);
   }
 
   bool get hasPartFilters => !const {'cash-movements', 'tenders', 'shifts', 'warranty'}.contains(name);
+
+  void _selectReport(String next) {
+    changeFilter(() {
+      name = next;
+      if (!hasPartFilters) {
+        category = '';
+        supplier = '';
+      }
+      if (!_cashierReports.contains(name)) cashier = '';
+      if (!_tenderFilters.contains(name) || (name != 'tenders' && !const ['Cash', 'Card', 'UPI'].contains(payment))) {
+        payment = '';
+      }
+    });
+    if (range != null || _snapshotReports.contains(next)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && report == null && !busy) run();
+      });
+    }
+  }
 
   void changeFilter(VoidCallback change) => setState(() {
     change();
@@ -171,18 +200,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
     page = 0;
   });
 
-  Map<String, String> filters() {
-    String day(DateTime d) => d.toIso8601String().substring(0, 10);
-    return {
+  String _dayString(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  Map<String, String> filters() => {
         if (range != null && !_snapshotReports.contains(name)) ...{
-          'dateFrom': day(range!.start), 'dateTo': day(range!.end),
+          'dateFrom': _dayString(range!.start), 'dateTo': _dayString(range!.end),
         },
         if (hasPartFilters && category.isNotEmpty) 'category': category,
         if (hasPartFilters && supplier.isNotEmpty) 'supplierId': supplier,
         if (_cashierReports.contains(name) && cashier.isNotEmpty) 'cashier': cashier,
         if (_tenderFilters.contains(name) && payment.isNotEmpty && (name == 'tenders' || ['Cash','Card','UPI'].contains(payment))) 'paymentType': payment,
       };
-  }
 
   Future<void> run({int nextPage = 0, bool continuing = false}) async {
     final version = ++requestVersion;
@@ -242,7 +271,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
         csv = data['csv'] as String;
       } else {
         csv = reportCsv(rows, currency: '${snapshot['currency'] ?? app.settings['currency'] ?? 'INR'}',
-            labels: salesKpiReports.contains(name) ? salesKpiLabels : name == 'tenders' ? tenderLabels : const {});
+            labels: salesKpiReports.contains(name)
+                ? salesKpiLabels
+                : (name == 'fast-moving' || name == 'slow-moving')
+                    ? movementLabels
+                    : name == 'tenders'
+                        ? tenderLabels
+                        : const {});
       }
       final message = await saveTextFile('${snapshot['name']}-${DateTime.now().millisecondsSinceEpoch}.csv', '\uFEFF$csv');
       if (mounted) context.appRead.toast(message);
@@ -281,12 +316,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
     ),
   );
 
+  void _applyDatePreset(DateTimeRange next) {
+    changeFilter(() => range = next);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && report == null && !busy) run();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.app;
-    final names = _reports.where((r) => app.isManager || _stockReports.contains(r)).toList();
+    final names = _allowedReports(app);
     if (!names.contains(name)) name = names.first;
-    final categories = app.products.map((p) => '${p['category']}').where((value) => value.isNotEmpty).toSet().toList()..sort();
+    final categories = app.products.map((p) => '${p['category'] ?? ''}'.trim()).where((value) => value.isNotEmpty).toSet().toList()..sort();
     final users = <String>{
       for (final user in app.list('users')) '${user['id']}',
       for (final shift in app.list('shifts')) '${shift['userId']}',
@@ -316,6 +358,27 @@ class _ReportsScreenState extends State<ReportsScreen> {
             : range!.start == range!.end
                 ? formatDay(range!.start)
                 : '${formatDay(range!.start)} – ${formatDay(range!.end)}';
+    final now = app.businessTime(DateTime.now());
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = DateTime(today.year, today.month, today.day - 1);
+    final datePresets = <(String, DateTimeRange)>[
+      ('Today', DateTimeRange(start: today, end: today)),
+      ('Yesterday', DateTimeRange(start: yesterday, end: yesterday)),
+      ('Last 7 days', DateTimeRange(start: DateTime(today.year, today.month, today.day - 6), end: today)),
+      ('This month', DateTimeRange(start: DateTime(today.year, today.month, 1), end: today)),
+      ('Last month', DateTimeRange(start: DateTime(today.year, today.month - 1, 1), end: DateTime(today.year, today.month, 0))),
+    ];
+    final canOpenDocument = const {'sales', 'discounts', 'margin', 'returns', 'tax', 'cores', 'fitment'}.contains(name);
+    final canOpenPart = app.canStock && const {'valuation', 'stock-by-bin', 'low-stock', 'fast-moving', 'slow-moving', 'aging'}.contains(name);
+    final rowHint = rows.isEmpty
+        ? null
+        : name == 'shifts'
+            ? 'Tap a row to open shift summary'
+            : canOpenDocument
+                ? 'Tap a row to open receipt'
+                : canOpenPart
+                    ? 'Tap a row to edit part'
+                    : null;
     final scheme = Theme.of(context).colorScheme;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // QA #12: the heading names the report on screen.
@@ -333,7 +396,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
             decoration: const InputDecoration(labelText: 'Report'),
             items: [for (final n in names) DropdownMenuItem(value: n, child: Text(humanize(n), overflow: TextOverflow.ellipsis))],
             onChanged: busy ? null : (v) {
-              changeFilter(() => name = v ?? name);
+              if (v == null || v == name) return;
+              _selectReport(v);
               widget.onNameChanged?.call(name);
             },
           ),
@@ -344,9 +408,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
               icon: const Icon(Icons.date_range),
               label: Text(period),
               onPressed: busy ? null : () async {
-                final now = app.businessTime(DateTime.now());
-                final picked = await showDateRangePicker(context: context, firstDate: DateTime(now.year - 5), lastDate: now, initialDateRange: range);
-                if (mounted && picked != null) changeFilter(() => range = picked);
+                final picked = await showDateRangePicker(context: context, firstDate: DateTime(today.year - 5), lastDate: today, initialDateRange: range);
+                if (mounted && picked != null) _applyDatePreset(picked);
               },
             ),
             if (range != null) IconButton(tooltip: 'All dates', onPressed: busy ? null : () => changeFilter(() => range = null), icon: const Icon(Icons.close)),
@@ -382,6 +445,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
         ]),
       ]),
+      if (!_snapshotReports.contains(name)) ...[
+        const SizedBox(height: 8),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final (label, preset) in datePresets)
+            ChoiceChip(
+              label: Text(label),
+              selected: range != null && range!.start == preset.start && range!.end == preset.end,
+              visualDensity: VisualDensity.compact,
+              onSelected: busy ? null : (_) => _applyDatePreset(preset),
+            ),
+        ]),
+      ],
       const SizedBox(height: 10),
       Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
         if (hasPartFilters && categories.isNotEmpty) filter('Category', category, [for (final value in categories) (value, value)], (value) => category = value),
@@ -411,7 +486,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         ),
       if (report != null) ...[
         const SizedBox(height: 12),
-        Text('$branch · ${report!['timeZone'] == 'Asia/Kolkata' ? 'IST' : 'UTC'} · Confirmed transactions'),
+        Text('$branch · ${report!['timeZone'] == 'Asia/Kolkata' ? 'IST' : 'UTC'} · Confirmed transactions${rowHint == null ? '' : ' · $rowHint'}'),
         if (name == 'tenders') const Text('Invoice collections include cash after change, Card, UPI and prepaid website sales. Credit, advance use and exchanges settle bills separately. Later account collections appear in the party ledger.'),
         if (salesKpiReports.contains(name))
           Text(salesKpiDefinitions, key: const ValueKey('kpi-definitions'), style: Theme.of(context).textTheme.bodySmall),
@@ -441,18 +516,32 @@ class _ReportsScreenState extends State<ReportsScreen> {
             if (!busy) goToPage(next);
           } : null,
           empty: 'No rows for this period.',
-          onRowTap: (r) {
-            final invoice = app.list('invoices').where((i) => i['id'] == r['invoiceId']).firstOrNull;
-            final credit = app.list('returns').where((item) => item['number'] == (r['document'] ?? r['number'])).firstOrNull;
-            if (credit != null) {
-              showReceipt(context, credit);
-            } else if (invoice != null) {
-              showReceipt(context, invoice);
-            }
-          },
+          onRowTap: name == 'shifts'
+              ? (r) {
+                  if (r['id'] != null) showShiftSummary(context, r);
+                }
+              : canOpenDocument
+                  ? (r) {
+                      final credit = app.list('returns').where((item) =>
+                          (r['returnId'] != null && item['id'] == r['returnId']) ||
+                          (r['document'] ?? r['number']) != null && item['number'] == (r['document'] ?? r['number'])).firstOrNull;
+                      final invoice = app.list('invoices').where((i) => i['id'] == r['invoiceId']).firstOrNull;
+                      if (credit != null) {
+                        showReceipt(context, credit);
+                      } else if (invoice != null) {
+                        showReceipt(context, invoice);
+                      }
+                    }
+                  : canOpenPart
+                      ? (r) {
+                          final part = app.productById('${r['productId']}');
+                          if (part != null) editProduct(context, part);
+                        }
+                      : null,
           columns: [
             for (final k in keys)
               GridColumn(k, columnLabel(k), numeric: r0Numeric(rows, k), text: (r) => cell(k, r[k]),
+                  sortValue: (k == 'cashierId' || k == 'userId') ? (r) => app.userName('${r[k]}') : null,
                   visible: visibleKeys.contains(k),
                   width: const {'date', 'openedAt', 'closedAt', 'createdAt', 'reason', 'name'}.contains(k) ? 180 : null),
           ],

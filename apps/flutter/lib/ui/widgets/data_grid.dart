@@ -82,7 +82,7 @@ class DataGrid extends StatefulWidget {
     this.searchable = true,
     this.searchHint = 'Search these rows',
     this.empty = 'Nothing to show.',
-    this.height = 480,
+    this.height,
     this.rowHeight = 38,
     this.totalRows,
     this.page = 0,
@@ -101,7 +101,8 @@ class DataGrid extends StatefulWidget {
   final String empty;
 
   /// Height of the scrolling body (the header stays above it).
-  final double height;
+  /// When null, scales cleanly with the viewport height (360–660 px).
+  final double? height;
   final double rowHeight;
 
   /// Server pagination: total rows on the server, the current page (0-based)
@@ -130,6 +131,7 @@ class DataGridState extends State<DataGrid> {
   int localPage = 0;
   int? selected;
   final focus = FocusNode(debugLabel: 'data grid');
+  final searchController = TextEditingController();
   final vertical = ScrollController();
   final horizontal = ScrollController();
 
@@ -168,6 +170,7 @@ class DataGridState extends State<DataGrid> {
   @override
   void dispose() {
     focus.dispose();
+    searchController.dispose();
     vertical.dispose();
     horizontal.dispose();
     super.dispose();
@@ -299,11 +302,28 @@ class DataGridState extends State<DataGrid> {
     final cols = visibleColumns;
     final shiftHeld = HardwareKeyboard.instance.isShiftPressed;
     final toolbar = Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-      if (widget.searchable)
+      if (widget.searchable && widget.rows.isNotEmpty)
         SizedBox(
           width: 240,
           child: TextField(
-            decoration: InputDecoration(isDense: true, prefixIcon: const Icon(Icons.search, size: 18), hintText: widget.searchHint),
+            controller: searchController,
+            decoration: InputDecoration(
+              isDense: true,
+              prefixIcon: const Icon(Icons.search, size: 18),
+              hintText: widget.searchHint,
+              suffixIcon: search.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      icon: const Icon(Icons.close, size: 16),
+                      onPressed: () => setState(() {
+                        searchController.clear();
+                        search = '';
+                        localPage = 0;
+                        selected = null;
+                      }),
+                    ),
+            ),
             onChanged: (v) => setState(() {
               search = v;
               localPage = 0;
@@ -311,16 +331,17 @@ class DataGridState extends State<DataGrid> {
             }),
           ),
         ),
-      OutlinedButton.icon(onPressed: _chooseColumns, icon: const Icon(Icons.view_column_outlined, size: 18),
-          label: Text(hidden.isEmpty ? 'Columns' : 'Columns (${hidden.length} hidden)')),
-      if (sorts.isNotEmpty)
+      if (widget.rows.isNotEmpty)
+        OutlinedButton.icon(onPressed: _chooseColumns, icon: const Icon(Icons.view_column_outlined, size: 18),
+            label: Text(hidden.isEmpty ? 'Columns' : 'Columns (${hidden.length} hidden)')),
+      if (sorts.isNotEmpty && widget.rows.isNotEmpty)
         TextButton.icon(onPressed: () => setState(() { sorts = []; _remember(); }), icon: const Icon(Icons.sort, size: 18),
             label: Text('Clear sort (${sorts.length})')),
       ...widget.toolbar,
     ]);
     if (widget.rows.isEmpty) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        toolbar,
+        if (widget.toolbar.isNotEmpty) toolbar,
         Padding(padding: const EdgeInsets.symmetric(vertical: 32), child: Center(child: Text(widget.empty, style: text.bodySmall))),
       ]);
     }
@@ -357,7 +378,8 @@ class DataGridState extends State<DataGrid> {
           ),
         );
       }
-      final bodyHeight = (rows.length * widget.rowHeight).clamp(widget.rowHeight, widget.height).toDouble();
+      final maxBody = widget.height ?? (MediaQuery.sizeOf(context).height * 0.56).clamp(360.0, 660.0).toDouble();
+      final bodyHeight = (rows.length * widget.rowHeight).clamp(widget.rowHeight, maxBody).toDouble();
       final grid = Scrollbar(
         controller: horizontal,
         child: SingleChildScrollView(
@@ -373,38 +395,58 @@ class DataGridState extends State<DataGrid> {
                 child: Row(children: [for (var i = 0; i < cols.length; i++) header(i)]),
               ),
               SizedBox(
-                height: bodyHeight,
-                child: ListView.builder(
-                  controller: vertical,
-                  itemExtent: widget.rowHeight,
-                  itemCount: rows.length,
-                  itemBuilder: (context, r) {
-                    final row = rows[r];
-                    final isSelected = selected == r;
-                    return Material(
-                      color: isSelected ? scheme.primaryContainer : (r.isOdd ? scheme.surfaceContainerLow : scheme.surface),
-                      child: InkWell(
-                        onTap: () {
-                          setState(() => selected = r);
-                          focus.requestFocus();
-                          widget.onRowTap?.call(row);
-                        },
-                        child: Row(children: [
-                          for (var i = 0; i < cols.length; i++)
-                            Container(
-                              width: widths[i],
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
-                              alignment: cols[i].numeric ? Alignment.centerRight : Alignment.centerLeft,
-                              child: cols[i].cell?.call(row) ??
-                                  Text(cols[i].display(row), maxLines: 1, overflow: TextOverflow.ellipsis,
-                                      style: text.bodySmall?.copyWith(fontSize: 13,
-                                          fontFeatures: cols[i].numeric ? const [FontFeature.tabularFigures()] : null)),
+                height: rows.isEmpty ? 88 : bodyHeight,
+                child: rows.isEmpty
+                    ? Center(
+                        child: Wrap(
+                          spacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text('No rows match "$search".', style: text.bodySmall),
+                            TextButton(
+                              onPressed: () => setState(() {
+                                searchController.clear();
+                                search = '';
+                                localPage = 0;
+                                selected = null;
+                              }),
+                              child: const Text('Clear'),
                             ),
-                        ]),
+                          ],
+                        ),
+                      )
+                    : ListView.builder(
+                        controller: vertical,
+                        itemExtent: widget.rowHeight,
+                        itemCount: rows.length,
+                        itemBuilder: (context, r) {
+                          final row = rows[r];
+                          final isSelected = selected == r;
+                          return Material(
+                            color: isSelected ? scheme.primaryContainer : (r.isOdd ? scheme.surfaceContainerLow : scheme.surface),
+                            child: InkWell(
+                              mouseCursor: widget.onRowTap != null ? SystemMouseCursors.click : SystemMouseCursors.basic,
+                              onTap: () {
+                                setState(() => selected = r);
+                                focus.requestFocus();
+                                widget.onRowTap?.call(row);
+                              },
+                              child: Row(children: [
+                                for (var i = 0; i < cols.length; i++)
+                                  Container(
+                                    width: widths[i],
+                                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                                    alignment: cols[i].numeric ? Alignment.centerRight : Alignment.centerLeft,
+                                    child: cols[i].cell?.call(row) ??
+                                        Text(cols[i].display(row), maxLines: 1, overflow: TextOverflow.ellipsis,
+                                            style: text.bodySmall?.copyWith(fontSize: 13,
+                                                fontFeatures: cols[i].numeric ? const [FontFeature.tabularFigures()] : null)),
+                                  ),
+                              ]),
+                            ),
+                          );
+                        },
                       ),
-                    );
-                  },
-                ),
               ),
             ]),
           ),
@@ -423,8 +465,6 @@ class DataGridState extends State<DataGrid> {
             child: ClipRRect(borderRadius: BorderRadius.circular(8), child: grid),
           ),
         ),
-        if (rows.isEmpty)
-          Padding(padding: const EdgeInsets.all(12), child: Text('No rows match "$search".', style: text.bodySmall)),
         Row(mainAxisAlignment: MainAxisAlignment.end, children: [
           Flexible(child: Text(
             total == 0 ? '0 rows' : '$start–$end of $total${search.isNotEmpty && serverPaged ? ' (search is on this page)' : ''}',

@@ -164,6 +164,7 @@ class AppState extends ChangeNotifier {
 
   // ---------- catalog (forwarded) ----------
   List<Json> photosOf(String productId) => catalogState.photosOf(productId);
+  Uint8List? cachedPhotoBytes(String imageId) => catalogState.cachedPhotoBytes(imageId);
   Future<Uint8List> fileBytes(String fileId) => catalogState.fileBytes(fileId);
   Future<Uint8List> photoBytes(String imageId) => catalogState.photoBytes(imageId);
   List<Json> get products => catalogState.products;
@@ -217,8 +218,18 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
+  final Map<String, NumberFormat> _moneyFormats = {};
+  final Map<String, Object?> _idSources = {};
+  final Map<String, Map<String, Json>> _idMaps = {};
+  Object? _returnsSource;
+  Map<String, List<Json>> _returnsByInvoiceMap = const {};
+
   String money(num? minor, {String? currency}) {
-    final format = NumberFormat.simpleCurrency(locale: 'en_IN', name: currency ?? '${settings['currency'] ?? 'INR'}');
+    final code = currency ?? '${settings['currency'] ?? 'INR'}';
+    final format = _moneyFormats.putIfAbsent(
+      code,
+      () => NumberFormat.simpleCurrency(locale: 'en_IN', name: code),
+    );
     final value = (minor ?? 0) / 100;
     // Avoid showing "-₹0.00" when a calculation lands on negative zero.
     return format.format(value == 0 ? 0 : value);
@@ -232,33 +243,50 @@ class AppState extends ChangeNotifier {
     return map is Map ? ((map[id] as num?) ?? 0).toInt() : 0;
   }
 
-  Json? supplierById(String? id) => list('suppliers').where((s) => s['id'] == id).firstOrNull;
+  Json? _lookupById(String key, String? id) {
+    if (id == null || id.isEmpty) return null;
+    final raw = snapshot[key];
+    if (raw is! List || raw.isEmpty) return null;
+    if (!identical(_idSources[key], raw)) {
+      _idSources[key] = raw;
+      _idMaps[key] = {
+        for (final item in list(key))
+          if (item['id'] != null) '${item['id']}': item,
+      };
+    }
+    return _idMaps[key]?[id];
+  }
+
+  Json? supplierById(String? id) => _lookupById('suppliers', id);
 
   String userName(String? id) {
     if (id == null || id.isEmpty) return '—';
     if (id == session?.userId) return '${session!.user['name'] ?? session!.user['email']}';
-    for (final user in list('users')) {
-      if (user['id'] == id) return '${user['name'] ?? user['email']}';
-    }
+    final user = _lookupById('users', id);
+    if (user != null) return '${user['name'] ?? user['email']}';
     return id;
   }
 
-  String branchName(String? id) {
-    for (final branch in list('branches')) {
-      if (branch['id'] == id) return '${branch['name']}';
-    }
-    return id ?? '—';
-  }
+  String branchName(String? id) => _lookupById('branches', id)?['name'] as String? ?? id ?? '—';
 
-  Json? customerById(String? id) {
-    for (final customer in list('customers')) {
-      if (customer['id'] == id) return customer;
-    }
-    return null;
-  }
+  Json? customerById(String? id) => _lookupById('customers', id);
 
-  List<Json> returnsFor(String invoiceId) =>
-      list('returns').where((r) => r['invoiceId'] == invoiceId).toList();
+  List<Json> returnsFor(String invoiceId) {
+    final raw = snapshot['returns'];
+    if (raw is! List || raw.isEmpty) return <Json>[];
+    if (!identical(_returnsSource, raw)) {
+      _returnsSource = raw;
+      final grouped = <String, List<Json>>{};
+      for (final credit in list('returns')) {
+        final iid = '${credit['invoiceId'] ?? ''}';
+        if (iid.isEmpty) continue;
+        grouped.putIfAbsent(iid, () => <Json>[]).add(credit);
+      }
+      _returnsByInvoiceMap = grouped;
+    }
+    final listFor = _returnsByInvoiceMap[invoiceId];
+    return listFor == null ? <Json>[] : List<Json>.of(listFor);
+  }
 
   int returnedQuantity(Json invoice, String lineId) {
     var total = 0;

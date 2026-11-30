@@ -216,6 +216,10 @@ test("command center, GSTR-1, Tally and Excel exports agree with the sales and t
     const wrapped = await call(`reports/tax?${range}&format=xlsx-json`, owner);
     assert.equal(wrapped.fileName, "tax.xlsx");
     assert.match(unzip(Buffer.from(wrapped.base64, "base64")).get("xl/workbook.xml")!, /name="tax".*name="Totals"/);
+    const movementCsv = await call(`reports/fast-moving?${range}&format=csv`, owner) as string;
+    assert.match(movementCsv.split("\r\n")[0], /"Net units","Net billed \(INR\)"/);
+    const fitmentReport = await call(`reports/fitment?${range}`, owner);
+    assert.ok(fitmentReport.rows.every((row: any) => row.number && row.date));
   } finally {
     await app.close();
     await db.close();

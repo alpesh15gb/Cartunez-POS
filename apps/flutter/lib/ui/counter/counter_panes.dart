@@ -111,7 +111,10 @@ class PartsList extends StatelessWidget {
       listenable: Listenable.merge([shell.search, category, app.catalogState, app.shiftState, app.cartState.terms]),
       builder: (context, _) {
         final saleProducts = app.saleProducts.where((p) => p['type'] != 'service');
-        final categories = {'All parts', ...saleProducts.map((p) => '${p['category']}')}.toList();
+        final categories = {
+          'All parts',
+          ...saleProducts.map((p) => '${p['category'] ?? ''}'.trim()).where((c) => c.isNotEmpty),
+        }.toList();
         final current = categories.contains(category.value) ? category.value : 'All parts';
         final vehicle = app.cart['vehicle'] as Map?;
         final showAll = counter?.showAllFitment == true;

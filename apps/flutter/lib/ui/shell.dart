@@ -106,6 +106,8 @@ class Workspace {
   final IconData icon;
   final List<TabDef> tabs;
 
+  String labelFor(AppState app) => root == '/shift' && !app.canSell ? 'Reports & settings' : label;
+
   List<TabDef> visibleTabs(AppState app) => [for (final t in tabs) if (t.visibleTo(app)) t];
 }
 
@@ -578,7 +580,7 @@ class _ShellState extends State<Shell> {
               ListTile(
                 leading: Icon(icon),
                 title: Text(label),
-                selected: widget.location == path,
+                selected: widget.location == path || widget.location.startsWith('$path/'),
                 onTap: () {
                   Navigator.pop(sheet);
                   _go(path);
@@ -665,7 +667,7 @@ class _Rail extends StatelessWidget {
     final compact = !expanded;
     final destinations = <(String, IconData, bool, bool, VoidCallback)>[
       for (final ws in workspaces) ...[
-        (ws.label, ws.icon, ws == active, ws.root == '/shift' && attention, () => onOpen(ws)),
+        (ws.labelFor(app), ws.icon, ws == active, ws.root == '/shift' && attention, () => onOpen(ws)),
         if (ws.root == '/counter' && onDashboard != null)
           ('Dashboard', Icons.dashboard_outlined, dashboardSelected, false, onDashboard!),
       ],
@@ -864,7 +866,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
     return ListView(
       padding: EdgeInsets.fromLTRB(pad, layout == DeviceLayout.desktop ? 18 : 24, pad, 40),
       children: [
-        Text(managerDashboard ? tab.label : ws.label,
+        Text(managerDashboard ? tab.label : ws.labelFor(app),
             style: layout == DeviceLayout.desktop ? textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800) : textTheme.headlineMedium),
         const SizedBox(height: 4),
         Text(tab.help, style: textTheme.bodySmall),
@@ -932,16 +934,19 @@ class _TopBar extends StatelessWidget {
           onTap: () => app.sync(loud: true),
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: tiny ? 8 : 10, vertical: 6),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              app.syncing
-                  ? const SizedBox(width: 10, height: 10, child: CircularProgressIndicator(strokeWidth: 1.6))
-                  : Icon(Icons.circle, size: tiny ? 11 : 9, color: app.online ? Theme.of(context).colorScheme.primary : const Color(0xFFB46C15),
-                      semanticLabel: app.online ? 'Online' : 'Offline'),
-              if (!tiny) ...[
-                const SizedBox(width: 7),
-                Text(app.online ? 'Online' : 'Offline', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
-              ],
-            ]),
+            child: ValueListenableBuilder<bool>(
+              valueListenable: app.syncState.syncingNotifier,
+              builder: (context, syncing, _) => Row(mainAxisSize: MainAxisSize.min, children: [
+                syncing
+                    ? const SizedBox(width: 10, height: 10, child: CircularProgressIndicator(strokeWidth: 1.6))
+                    : Icon(Icons.circle, size: tiny ? 11 : 9, color: app.online ? Theme.of(context).colorScheme.primary : const Color(0xFFB46C15),
+                        semanticLabel: app.online ? 'Online' : 'Offline'),
+                if (!tiny) ...[
+                  const SizedBox(width: 7),
+                  Text(app.online ? 'Online' : 'Offline', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                ],
+              ]),
+            ),
           ),
         ),
       ),

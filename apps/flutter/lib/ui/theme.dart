@@ -173,7 +173,7 @@ ThemeData buildTheme([Appearance appearance = Appearance.light]) {
     colorScheme: scheme,
     scaffoldBackgroundColor: p.canvas,
     visualDensity: VisualDensity.standard,
-    splashFactory: InkSparkle.splashFactory,
+    splashFactory: kIsWeb ? InkRipple.splashFactory : InkSparkle.splashFactory,
     textTheme: TextTheme(
       headlineMedium: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -0.8, color: p.ink),
       titleLarge: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.3, color: p.ink),

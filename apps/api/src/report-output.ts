@@ -19,11 +19,16 @@ const salesKpiLabels: Record<string, string> = {
   beforeDiscount: "Billed before discount", discount: "Discounts", gross: "Net billed",
   returns: "Refunds", coreReturns: "Core refunds", net: "Net after refunds",
 };
+const movementLabels: Record<string, string> = {
+  quantity: "Net units", revenue: "Net billed",
+};
 const labelsFor = (name: string): Record<string, string> =>
-  name === "daily-sales" || name === "sales" ? salesKpiLabels : name === "tenders" ? {
-    collected: "Money collected", refunded: "Money refunded", net: "Net money", accountApplied: "Non-cash settlement",
-    accountReturned: "Non-cash credit", accountNet: "Net non-cash settlement",
-  } : {};
+  name === "daily-sales" || name === "sales" ? salesKpiLabels
+    : name === "fast-moving" || name === "slow-moving" ? movementLabels
+    : name === "tenders" ? {
+      collected: "Money collected", refunded: "Money refunded", net: "Net money", accountApplied: "Non-cash settlement",
+      accountReturned: "Non-cash credit", accountNet: "Net non-cash settlement",
+    } : {};
 
 function csv(rows: Record<string, unknown>[], currency: string, labels: Record<string, string> = {}) {
   const keys = [...new Set(rows.flatMap(Object.keys))];

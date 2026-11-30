@@ -217,6 +217,70 @@ void main() {
       expect(reportLabel('gross'), 'Net billed');
       expect(reportLabel('beforeDiscount'), 'Billed before discount');
     });
+
+    testWidgets('inventory role opens reports on valuation without requesting daily-sales', (tester) async {
+      final app = _signedIn({
+        'products': [
+          {'id': 'p1', 'name': 'Brake Pad', 'sku': 'BP-1', 'category': null},
+        ],
+      });
+      app.session!.user['role'] = 'inventory';
+      await _open(tester, app, '/reports', const Size(1280, 900));
+      expect(app.calls.where((c) => c.startsWith('/reports/valuation')), hasLength(1));
+      expect(app.calls.where((c) => c.startsWith('/reports/daily-sales')), isEmpty);
+      expect(find.text('Reports & settings'), findsWidgets);
+      expect(find.text('Shift, reports & settings'), findsNothing);
+      expect(find.text('Valuation report'), findsOneWidget);
+      expect(find.text('null'), findsNothing);
+    });
+
+    testWidgets('date preset chip re-runs the report and counter ignores null categories', (tester) async {
+      final app = _signedIn({
+        'products': [
+          {'id': 'p1', 'name': 'Brake Pad', 'sku': 'BP-1', 'category': null, 'retailPrice': 10000, 'universal': true},
+        ],
+        'locations': [
+          {'id': 'b1', 'kind': 'sellable', 'area': 'Shop', 'rack': 'A', 'shelf': '1', 'bin': '1'},
+        ],
+        'stock': [
+          {'productId': 'p1', 'binId': 'b1', 'quantity': 3},
+        ],
+      });
+      app.reply = (path) => {
+            'name': 'sales', 'timeZone': 'Asia/Kolkata', 'currency': 'INR',
+            'rows': [
+              {'id': 'i1', 'invoiceId': 'i1', 'number': 'INV-1', 'date': '2026-11-21T10:00:00Z', 'total': 10000},
+            ],
+            'totals': {'sales': 1, 'gross': 10000},
+          };
+      await _open(tester, app, '/reports/sales', const Size(1163, 900));
+      expect(find.textContaining('Tap a row to open receipt'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Last 7 days'));
+      await tester.pumpAndSettle();
+      expect(app.calls.where((c) => c.startsWith('/reports/sales')), hasLength(2));
+
+      await _open(tester, app, '/counter', const Size(924, 900));
+      expect(find.text('null'), findsNothing);
+    });
+
+    testWidgets('cashier dashboard counts invoices by cashierId', (tester) async {
+      final app = _signedIn({
+        'invoices': [
+          {
+            'id': 'inv-1',
+            'number': 'INV-1',
+            'cashierId': 'u1',
+            'createdAt': DateTime.now().toUtc().toIso8601String(),
+            'total': 25000,
+          },
+        ],
+      });
+      app.session!.user['role'] = 'cashier';
+      await _open(tester, app, '/dashboard', const Size(1163, 900));
+      expect(find.text('Sales today'), findsOneWidget);
+      expect(find.text('1'), findsWidgets);
+      expect(find.textContaining('250.00'), findsWidgets);
+    });
   });
 
   test('QA #13 online stock labels never read as live when unpublished', () {

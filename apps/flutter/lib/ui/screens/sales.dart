@@ -23,6 +23,7 @@ class InvoicesScreen extends StatefulWidget {
 class _InvoicesScreenState extends State<InvoicesScreen> {
   DateTimeRange? _dates;
   String? _status;
+  String? _returningId;
 
   DateTime? _documentDay(AppState app, Json doc) {
     final raw = '${doc['createdAt'] ?? ''}';
@@ -65,7 +66,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     final app = context.app;
     final shell = ShellScope.of(context);
     final dates = _dates;
-    String dateLabel(DateTime day) => formatDate(day.toIso8601String().substring(0, 10));
+    String dateLabel(DateTime day) => formatDay(day);
     return ValueListenableBuilder(
       valueListenable: shell.search,
       builder: (context, search, _) {
@@ -137,7 +138,21 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                   label: const Text('View receipt'),
                 ),
                 if (status != 'Voided' && status != 'Returned' && app.canSell)
-                  OutlinedButton(onPressed: () => startReturnForInvoice(context, r), child: const Text('Return')), // WS-B
+                  OutlinedButton(
+                    onPressed: _returningId != null
+                        ? null
+                        : () async {
+                            setState(() => _returningId = '${r['id']}');
+                            try {
+                              await startReturnForInvoice(context, r);
+                            } finally {
+                              if (mounted) setState(() => _returningId = null);
+                            }
+                          },
+                    child: _returningId == '${r['id']}'
+                        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Text('Return'),
+                  ), // WS-B
                 if (app.isManager && status == 'Finalized')
                   PopupMenuButton<String>(
                     tooltip: 'More actions for ${r['number']}',

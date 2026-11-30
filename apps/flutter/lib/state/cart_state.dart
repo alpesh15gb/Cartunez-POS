@@ -40,7 +40,7 @@ class CartState extends ChangeNotifier {
   void replaceCart(Json value) {
     _set(Map<String, dynamic>.from(value));
     _cartTimer?.cancel();
-    _cartTimer = Timer(const Duration(milliseconds: 300), _app.syncState._saveWorkspace);
+    _cartTimer = Timer(const Duration(milliseconds: 300), _app.syncState._saveCart);
   }
 
   void clearCart() => replaceCart(emptyCart());
@@ -119,7 +119,7 @@ class CartState extends ChangeNotifier {
       } else if (cart['transactionId'] == draft['transactionId']) {
         updateCart({'holdId': hold['id']});
       }
-      await _app.syncState._saveWorkspace();
+      await _app.syncState._saveCart();
     } finally {
       _parking = false;
     }
@@ -177,8 +177,9 @@ class CartState extends ChangeNotifier {
     sync.pending.add(entry);
     cart = emptyCart();
     final clearedCart = cart;
+    _cartTimer?.cancel();
     try {
-      await sync._saveWorkspace();
+      await Future.wait([sync._saveWorkspace(), sync._saveCart()]);
     } catch (_) {
       if (identical(sync.session, s)) {
         sync.pending.remove(entry);
@@ -222,7 +223,7 @@ class CartState extends ChangeNotifier {
           entry['error'] = error.message;
         }
         try {
-          await sync._saveWorkspace();
+          await Future.wait([sync._saveWorkspace(), sync._saveCart()]);
         } catch (_) {
           if (identical(sync.session, s)) {
             _app.toast('Could not save the latest register changes. Check available storage.');

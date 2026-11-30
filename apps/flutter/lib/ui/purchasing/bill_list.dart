@@ -44,7 +44,7 @@ class BillsScreen extends StatelessWidget {
               Col('Date', (b) => Text(formatDate(b['billDate']))),
               Col('Supplier', (b) => Text('${b['supplierName'] ?? app.supplierById(b['supplierId'])?['name'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w700)), flex: 2),
               Col('Bill no.', (b) => Text('${(b['billNumber'] ?? '').toString().isEmpty ? '—' : b['billNumber']}')),
-              Col('Items', (b) => Text((b['lines'] as List).map((l) => '${l['name']} × ${l['quantity']}').join(', '), maxLines: 2, overflow: TextOverflow.ellipsis), flex: 3),
+              Col('Items', (b) => Text((b['lines'] as List).map((l) => '${l['name'] ?? app.productName('${l['productId']}')} × ${l['quantity']}').join(', '), maxLines: 2, overflow: TextOverflow.ellipsis), flex: 3),
               Col('Total', (b) => Text(app.money(b['total']), style: TextStyle(decoration: b['voided'] == true ? TextDecoration.lineThrough : null)), numeric: true),
               Col('', (b) => Wrap(spacing: 6, children: [
                     if (b['voided'] == true) const StatusChip('Cancelled'),

@@ -14,13 +14,21 @@ import 'widgets.dart';
 
 /// A part's main photo (uploaded), its built-in picture, or an icon.
 class PartPhoto extends StatelessWidget {
-  const PartPhoto({super.key, required this.product, this.imageId, this.fit = BoxFit.cover, this.iconSize = 44});
+  const PartPhoto({
+    super.key,
+    required this.product,
+    this.imageId,
+    this.fit = BoxFit.cover,
+    this.iconSize = 44,
+    this.cacheWidth = 480,
+  });
   final Json product;
 
   /// A specific photo; defaults to the part's main photo.
   final String? imageId;
   final BoxFit fit;
   final double iconSize;
+  final int? cacheWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -28,16 +36,28 @@ class PartPhoto extends StatelessWidget {
     final placeholder = Icon(Icons.settings_outlined, size: iconSize, color: Theme.of(context).colorScheme.outline);
     final id = imageId ?? app.photosOf('${product['id']}').firstOrNull?['id'] as String?;
     if (id != null) {
+      final cached = app.cachedPhotoBytes(id);
+      if (cached != null) {
+        return Image.memory(
+          cached,
+          fit: fit,
+          cacheWidth: cacheWidth,
+          gaplessPlayback: true,
+          errorBuilder: (_, _, _) => placeholder,
+        );
+      }
       return FutureBuilder<Uint8List>(
         future: app.photoBytes(id),
         builder: (context, snap) => snap.hasData
-            ? Image.memory(snap.data!, fit: fit, gaplessPlayback: true, errorBuilder: (_, _, _) => placeholder)
+            ? Image.memory(snap.data!, fit: fit, cacheWidth: cacheWidth, gaplessPlayback: true, errorBuilder: (_, _, _) => placeholder)
             // A still placeholder while loading: no spinners flickering through long lists.
             : Center(child: snap.hasError ? placeholder : Icon(Icons.image_outlined, size: iconSize * 0.7, color: Theme.of(context).colorScheme.outline)),
       );
     }
     final icon = '${product['icon'] ?? ''}';
-    return icon.isEmpty ? placeholder : Image.asset('assets/parts/$icon.jpg', fit: fit, errorBuilder: (_, _, _) => placeholder);
+    return icon.isEmpty
+        ? placeholder
+        : Image.asset('assets/parts/$icon.jpg', fit: fit, cacheWidth: cacheWidth, errorBuilder: (_, _, _) => placeholder);
   }
 }
 

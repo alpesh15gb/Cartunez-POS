@@ -421,10 +421,13 @@ class SyncScreen extends StatelessWidget {
     final app = context.app;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Toolbar([
-        FilledButton.icon(
-          onPressed: app.syncing ? null : () => app.sync(loud: true),
-          icon: const Icon(Icons.sync),
-          label: const Text('Sync now'),
+        ValueListenableBuilder<bool>(
+          valueListenable: app.syncState.syncingNotifier,
+          builder: (_, syncing, _) => FilledButton.icon(
+            onPressed: syncing ? null : () => app.sync(loud: true),
+            icon: const Icon(Icons.sync),
+            label: const Text('Sync now'),
+          ),
         ),
       ]),
       SectionTitle('Waiting on this device'),
@@ -448,13 +451,19 @@ class SyncScreen extends StatelessWidget {
               child: const Text('Confirm payment'),
             ),
           if (e['error'] != null && e['status'] != 'awaiting-payment')
-              TextButton(onPressed: !app.online || app.syncState.syncing ? null : () async {
-                try {
-                  final session = app.session;
-                  await app.retryPendingPayment(e);
-                  if (context.mounted && identical(session, app.session)) await showPendingPaymentResult(context, e);
-                } catch (error) { app.toast(errorText(error)); }
-              }, child: const Text('Retry posting')),
+            ValueListenableBuilder<bool>(
+              valueListenable: app.syncState.syncingNotifier,
+              builder: (_, syncing, _) => TextButton(
+                onPressed: !app.online || syncing ? null : () async {
+                  try {
+                    final session = app.session;
+                    await app.retryPendingPayment(e);
+                    if (context.mounted && identical(session, app.session)) await showPendingPaymentResult(context, e);
+                  } catch (error) { app.toast(errorText(error)); }
+                },
+                child: const Text('Retry posting'),
+              ),
+            ),
           if (e['error'] != null || e['status'] == 'awaiting-payment')
             TextButton(
               onPressed: () async {

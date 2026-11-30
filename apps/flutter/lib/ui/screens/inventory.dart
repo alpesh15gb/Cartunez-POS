@@ -25,6 +25,8 @@ class _PartsScreenState extends State<PartsScreen> {
   /// Online only filter: 'all', 'shop' (shop stock) or 'online' (website only).
   String _kind = 'shop';
   bool _lowOnly = false;
+  int _phoneShown = 100;
+  int _lastPhoneTotal = -1;
 
   @override
   Widget build(BuildContext context) {
@@ -111,15 +113,31 @@ class _PartsScreenState extends State<PartsScreen> {
             // Phones: a compact two-line tile per part, the less common actions in a menu.
             if (c.maxWidth < 700) {
               if (rows.isEmpty) return EmptyState(message: empty, action: emptyAction);
-              return Card(
-                clipBehavior: Clip.antiAlias,
-                child: Column(children: [
-                  for (final (i, p) in rows.indexed) ...[
-                    if (i > 0) const Divider(height: 1),
-                    _PartTile(part: p),
-                  ],
-                ]),
-              );
+              if (_lastPhoneTotal != rows.length) {
+                _lastPhoneTotal = rows.length;
+                _phoneShown = 100;
+              }
+              final visible = rows.length <= _phoneShown ? rows : rows.take(_phoneShown).toList();
+              final remaining = rows.length - visible.length;
+              return Column(children: [
+                Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(children: [
+                    for (final (i, p) in visible.indexed) ...[
+                      if (i > 0) const Divider(height: 1),
+                      _PartTile(part: p),
+                    ],
+                  ]),
+                ),
+                if (remaining > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: OutlinedButton(
+                      onPressed: () => setState(() => _phoneShown += 100),
+                      child: Text('Show more ($remaining remaining)'),
+                    ),
+                  ),
+              ]);
             }
             return DataList(
               rows: rows,
@@ -319,7 +337,8 @@ Future<void> editProduct(BuildContext context, Json product, {void Function(Json
         ]),
       FieldSpec('brand', 'Brand (optional)', value: product['brand']),
       FieldSpec('category', 'Category (optional)',
-          value: product['category'], suggestions: {...app.products.map((p) => '${p['category']}')}.toList()),
+          value: product['category'],
+          suggestions: app.products.map((p) => '${p['category'] ?? ''}'.trim()).where((c) => c.isNotEmpty).toSet().toList()..sort()),
       FieldSpec('partNumber', 'Manufacturer part number (optional)', value: product['partNumber']),
       FieldSpec('barcodes', 'Barcodes (optional)', value: joined('barcodes'), help: 'Scan into this field or separate codes with commas. Leave empty to generate one.', barcodeInput: true),
       FieldSpec('wholesalePrice', 'Wholesale price (optional)', kind: FieldKind.money, value: money('wholesalePrice'), help: 'Blank uses the retail price.'),
@@ -722,12 +741,18 @@ class WarrantyScreen extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 8),
           child: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
             Text('New claim needs a return recorded with the warranty condition.', style: Theme.of(context).textTheme.bodySmall),
-            if (app.canSell)
+            if (app.canSell) ...[
               TextButton.icon(
                 onPressed: () => ShellScope.of(context).open('sales-returns'),
                 icon: const Icon(Icons.assignment_return_outlined, size: 18),
                 label: const Text('Go to Returns & exchange'),
               ),
+              TextButton.icon(
+                onPressed: () => ShellScope.of(context).open('invoices'),
+                icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                label: const Text('Open Invoices'),
+              ),
+            ],
           ]),
         ),
       DataList(

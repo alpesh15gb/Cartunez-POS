@@ -254,4 +254,77 @@ void main() {
     expect(state.pending.single['transaction']['lines'].single['productId'], 'old');
     expect((state.cart['lines'] as List).single['productId'], 'new');
   });
+
+  test('unchanged sync skips rebuilds and cart saves do not rewrite snapshot storage', () async {
+    LocalStore.overrideDirectory = await Directory.systemTemp.createTemp('cartunez-sync-scope');
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    var syncTick = 0;
+    server.listen((request) async {
+      request.response.statusCode = HttpStatus.ok;
+      request.response.headers.contentType = ContentType.json;
+      if (request.uri.path.endsWith('/bootstrap')) {
+        syncTick++;
+        request.response.write(jsonEncode({
+          'lastSync': '2026-11-30T00:00:0$syncTick.000Z',
+          'user': {'id': 'u', 'role': 'cashier'},
+          'products': [{'id': 'p', 'name': 'Filter', 'retailPrice': 200}],
+          'locations': [{'id': 'b1', 'kind': 'sellable'}],
+          'stock': [{'productId': 'p', 'binId': 'b1', 'quantity': 3}],
+        }));
+      } else {
+        request.response.write('{}');
+      }
+      await request.response.close();
+    });
+
+    final app = AppState();
+    addTearDown(() async {
+      app.dispose();
+      await server.close(force: true);
+      await LocalStore.overrideDirectory!.delete(recursive: true);
+      LocalStore.overrideDirectory = null;
+    });
+    await app.init();
+    final session = Session(
+      api: 'http://127.0.0.1:${server.port}',
+      token: 'tok',
+      organizationId: 'org',
+      branchId: 'b1',
+      user: {'id': 'u', 'role': 'cashier'},
+      expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)).toIso8601String(),
+    );
+    app.session = session;
+    await app.sync(); // Initial populate
+
+    final sanitizedScope = session.scope.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    final registerDir = '${LocalStore.overrideDirectory!.path}${Platform.pathSeparator}register';
+    final workspaceFile = File('$registerDir${Platform.pathSeparator}$sanitizedScope.json');
+    final cartFile = File('$registerDir${Platform.pathSeparator}${sanitizedScope}_cart.json');
+    expect(workspaceFile.existsSync(), isTrue);
+    final savedMtime = workspaceFile.lastModifiedSync();
+
+    var appNotifications = 0;
+    var catalogNotifications = 0;
+    var syncingTransitions = 0;
+    app.addListener(() => appNotifications++);
+    app.catalogState.addListener(() => catalogNotifications++);
+    app.syncState.syncingNotifier.addListener(() => syncingTransitions++);
+
+    // Idle sync with identical bootstrap payload (only lastSync differs):
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await app.sync();
+    expect(syncingTransitions, 2); // true -> false only on syncingNotifier
+    expect(appNotifications, 0);
+    expect(catalogNotifications, 0);
+    expect(workspaceFile.lastModifiedSync(), savedMtime);
+    expect((jsonDecode(workspaceFile.readAsStringSync()) as Map).containsKey('cart'), isFalse);
+
+    // Cart updates debounce-write only the cart key without touching the workspace snapshot file.
+    app.updateCart({'lines': [{'productId': 'p', 'qty': 1, 'binId': 'b1', 'serials': <String>[]}]});
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(workspaceFile.lastModifiedSync(), savedMtime);
+    expect(cartFile.existsSync(), isTrue);
+    final savedCart = jsonDecode(cartFile.readAsStringSync()) as Map;
+    expect((savedCart['lines'] as List), hasLength(1));
+  });
 }

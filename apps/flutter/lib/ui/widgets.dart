@@ -401,7 +401,7 @@ class Col {
 }
 
 /// A table on wide screens and stacked cards on phones.
-class DataList extends StatelessWidget {
+class DataList extends StatefulWidget {
   const DataList({
     super.key,
     required this.rows,
@@ -423,28 +423,57 @@ class DataList extends StatelessWidget {
   final bool dense;
 
   @override
+  State<DataList> createState() => _DataListState();
+}
+
+class _DataListState extends State<DataList> {
+  static const _pageSize = 100;
+  int _shown = _pageSize;
+
+  @override
+  void didUpdateWidget(covariant DataList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.rows.length != oldWidget.rows.length) {
+      _shown = _pageSize;
+    }
+  }
+
+  Widget _showMoreButton(int remaining) => Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Center(
+          child: OutlinedButton(
+            onPressed: () => setState(() => _shown += _pageSize),
+            child: Text('Show more ($remaining remaining)'),
+          ),
+        ),
+      );
+
+  @override
   Widget build(BuildContext context) {
-    if (rows.isEmpty) return EmptyState(message: empty, action: emptyAction);
+    final rows = widget.rows;
+    if (rows.isEmpty) return EmptyState(message: widget.empty, action: widget.emptyAction);
+    final visible = rows.length <= _shown ? rows : rows.take(_shown).toList();
+    final remaining = rows.length - visible.length;
     return LayoutBuilder(builder: (context, c) {
       final narrow = c.maxWidth < 700;
       if (narrow) {
         return Column(children: [
-          for (final row in rows)
+          for (final row in visible)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Card(
                 child: InkWell(
                   borderRadius: BorderRadius.circular(14),
-                  onTap: onTap == null ? null : () => onTap!(row),
+                  onTap: widget.onTap == null ? null : () => widget.onTap!(row),
                   child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       DefaultTextStyle.merge(
                         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                        child: columns.first.cell(row),
+                        child: widget.columns.first.cell(row),
                       ),
                       const SizedBox(height: 6),
-                      for (final col in columns.skip(1))
+                      for (final col in widget.columns.skip(1))
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -452,62 +481,66 @@ class DataList extends StatelessWidget {
                             Expanded(child: Align(alignment: Alignment.centerLeft, child: col.cell(row))),
                           ]),
                         ),
-                      if (actions != null && actions!(row).isNotEmpty) ...[
+                      if (widget.actions != null && widget.actions!(row).isNotEmpty) ...[
                         const SizedBox(height: 10),
-                        Wrap(spacing: 8, runSpacing: 8, children: actions!(row)),
+                        Wrap(spacing: 8, runSpacing: 8, children: widget.actions!(row)),
                       ],
                     ]),
                   ),
                 ),
               ),
             ),
+          if (remaining > 0) _showMoreButton(remaining),
         ]);
       }
-      return Card(
-        clipBehavior: Clip.antiAlias,
-        child: Column(children: [
-          Container(
-            color: Theme.of(context).colorScheme.surfaceContainer,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-            child: Row(children: [
-              for (final col in columns)
-                Expanded(
-                  flex: col.flex,
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 10),
-                    child: Text(col.label, textAlign: col.numeric ? TextAlign.right : TextAlign.left,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
+      return Column(children: [
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: [
+            Container(
+              color: Theme.of(context).colorScheme.surfaceContainer,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+              child: Row(children: [
+                for (final col in widget.columns)
+                  Expanded(
+                    flex: col.flex,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: Text(col.label, textAlign: col.numeric ? TextAlign.right : TextAlign.left,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
+                    ),
                   ),
-                ),
-              if (actions != null) SizedBox(width: actionWidth),
-            ]),
-          ),
-          for (final (index, row) in rows.indexed) ...[
-            if (index > 0) const Divider(),
-            InkWell(
-              onTap: onTap == null ? null : () => onTap!(row),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16, vertical: dense ? 6 : 12),
-                child: Row(children: [
-                  for (final col in columns)
-                    Expanded(
-                      flex: col.flex,
-                      child: Align(
-                        alignment: col.numeric ? Alignment.centerRight : Alignment.centerLeft,
-                        child: Padding(padding: const EdgeInsets.only(right: 10), child: col.cell(row)),
-                      ),
-                    ),
-                  if (actions != null)
-                    SizedBox(
-                    width: actionWidth,
-                      child: Wrap(alignment: WrapAlignment.end, spacing: 6, runSpacing: 6, children: actions!(row)),
-                    ),
-                ]),
-              ),
+                if (widget.actions != null) SizedBox(width: widget.actionWidth),
+              ]),
             ),
-          ],
-        ]),
-      );
+            for (final (index, row) in visible.indexed) ...[
+              if (index > 0) const Divider(),
+              InkWell(
+                onTap: widget.onTap == null ? null : () => widget.onTap!(row),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: widget.dense ? 6 : 12),
+                  child: Row(children: [
+                    for (final col in widget.columns)
+                      Expanded(
+                        flex: col.flex,
+                        child: Align(
+                          alignment: col.numeric ? Alignment.centerRight : Alignment.centerLeft,
+                          child: Padding(padding: const EdgeInsets.only(right: 10), child: col.cell(row)),
+                        ),
+                      ),
+                    if (widget.actions != null)
+                      SizedBox(
+                      width: widget.actionWidth,
+                        child: Wrap(alignment: WrapAlignment.end, spacing: 6, runSpacing: 6, children: widget.actions!(row)),
+                      ),
+                  ]),
+                ),
+              ),
+            ],
+          ]),
+        ),
+        if (remaining > 0) _showMoreButton(remaining),
+      ]);
     });
   }
 }

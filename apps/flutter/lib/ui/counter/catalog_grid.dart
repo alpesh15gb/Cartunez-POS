@@ -30,7 +30,10 @@ class CounterCatalog extends StatelessWidget {
         final exactIds = {for (final part in app.findByCode(search.text, forSale: true)) part['id']};
         final vehicle = app.cart['vehicle'] as Map?;
         final saleProducts = app.saleProducts.where((p) => p['type'] != 'service');
-        final categories = {'All parts', ...saleProducts.map((p) => '${p['category']}')}.toList();
+        final categories = {
+          'All parts',
+          ...saleProducts.map((p) => '${p['category'] ?? ''}'.trim()).where((c) => c.isNotEmpty),
+        }.toList();
         final currentCategory = categories.contains(category.value) ? category.value : 'All parts';
         final showAll = counter?.showAllFitment == true;
         var hiddenByFitment = 0;

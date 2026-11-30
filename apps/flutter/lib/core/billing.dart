@@ -4,8 +4,10 @@ import 'dart:math';
 
 typedef Json = Map<String, dynamic>;
 
+final _nonAlnum = RegExp(r'[^a-zA-Z0-9]');
+
 String normalize(Object? value) =>
-    (value ?? '').toString().replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').toLowerCase();
+    (value ?? '').toString().replaceAll(_nonAlnum, '').toLowerCase();
 
 String uuid() {
   final random = Random.secure();

@@ -45,7 +45,8 @@ class _ComparisonState extends State<_Comparison> {
     super.dispose();
   }
 
-  String day(DateTime value) => value.toIso8601String().substring(0, 10);
+  String day(DateTime value) =>
+      '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
   void reset() => setState(() { result = null; error = null; page = 0; });
 
   Future<void> work(Future<void> Function() fn) async {
@@ -102,7 +103,8 @@ class _ComparisonState extends State<_Comparison> {
           Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
             OutlinedButton.icon(icon: const Icon(Icons.date_range), label: Text('${day(range.start)} – ${day(range.end)}'),
               onPressed: busy ? null : () async {
-                final today = app.businessTime(DateTime.now());
+                final now = app.businessTime(DateTime.now());
+                final today = DateTime(now.year, now.month, now.day);
                 final next = await showDateRangePicker(context: context, firstDate: DateTime(2000),
                   lastDate: today, initialDateRange: range);
                 if (mounted && next != null) { range = next; reset(); }

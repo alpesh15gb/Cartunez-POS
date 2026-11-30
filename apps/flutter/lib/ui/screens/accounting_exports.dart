@@ -45,7 +45,8 @@ class _AccountingExportsState extends State<AccountingExports> {
     range = widget.range ?? DateTimeRange(start: DateTime(now.year, now.month - 1, 1), end: DateTime(now.year, now.month, 0));
   }
 
-  String _day(DateTime d) => d.toIso8601String().substring(0, 10);
+  String _day(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
   Map<String, String> get _query => {
         'dateFrom': _day(range.start),
         'dateTo': _day(range.end),
@@ -99,7 +100,8 @@ class _AccountingExportsState extends State<AccountingExports> {
                 label: Text('${formatDay(range.start)} – ${formatDay(range.end)}'),
                 onPressed: busy ? null : () async {
                   final now = app.businessTime(DateTime.now());
-                  final picked = await showDateRangePicker(context: context, firstDate: DateTime(now.year - 5), lastDate: now, initialDateRange: range);
+                  final lastDay = DateTime(now.year, now.month, now.day);
+                  final picked = await showDateRangePicker(context: context, firstDate: DateTime(now.year - 5), lastDate: lastDay, initialDateRange: range);
                   if (picked != null && mounted) setState(() { range = picked; summary = null; });
                 },
               ),

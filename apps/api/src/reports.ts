@@ -543,6 +543,8 @@ export async function report(
         )
         .map((line) => ({
           invoiceId: line.invoiceId,
+          number: line.number,
+          date: line.createdAt,
           sku: line.sku,
           status: line.fitment.status,
           reason: line.overrideReason,
@@ -554,6 +556,8 @@ export async function report(
         .map((item) => ({
           invoiceId: item.invoiceId,
           returnId: item.id,
+          number: item.number,
+          date: item.createdAt,
           reason: item.reason,
           total: item.total,
         })),
