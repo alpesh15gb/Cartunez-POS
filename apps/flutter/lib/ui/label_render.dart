@@ -217,7 +217,7 @@ class _LabelPainter extends CustomPainter {
             Paint()
               ..style = PaintingStyle.stroke
               ..strokeWidth = 1.5
-              ..color = const Color(0xFF0F766E),
+              ..color = const Color(0xFF1D5FD1),
           );
         }
       }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../main.dart';
 import '../shell.dart';
+import '../theme.dart';
 import '../shift/shift_dialogs.dart' show showOpenShiftDialog;
 import 'counter_actions.dart';
 import 'vehicle_chip.dart';
@@ -29,42 +30,59 @@ class FitmentBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.appRead;
     final shell = ShellScope.of(context);
+    final scheme = Theme.of(context).colorScheme;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        Expanded(child: Text('Sales terminal', style: Theme.of(context).textTheme.headlineMedium)),
-        if (app.feature('fitment')) VehicleChip(onTap: () => chooseVehicle(context)),
-      ]),
-      const SizedBox(height: 4),
       // QA #6: the shift opens right here (no trip to Shifts); focus goes back to item search.
       ListenableBuilder(
         listenable: app,
         builder: (context, _) {
           final incompleteBusiness = ('${app.business['legalName'] ?? ''}'.trim().isEmpty || '${app.business['address'] ?? ''}'.trim().isEmpty);
+          final closed = app.openShift == null;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(app.openShift == null ? 'Open a shift to start selling.' : 'Scan or pick parts, then take payment.',
-                style: Theme.of(context).textTheme.bodySmall),
-            if (incompleteBusiness && app.isOwner)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: () => shell.open('settings'),
-                  icon: const Icon(Icons.storefront_outlined, size: 18),
-                  label: const Text('Add business name & address in Settings before billing'),
+            if (closed && app.canSell)
+              _Banner(
+                icon: Icons.lock_clock_outlined,
+                color: Brand.warning,
+                tint: Brand.warningTint,
+                text: 'Open a shift to start selling.',
+                action: TextButton.icon(
+                  key: const ValueKey('counter-open-shift'),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 38),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    backgroundColor: Brand.warning,
+                    foregroundColor: Colors.white,
+                    textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  onPressed: app.online ? () => openShiftFromCounter(context, shell) : null,
+                  icon: const Icon(Icons.lock_open, size: 18),
+                  label: const Text('Open shift'),
                 ),
               ),
-            if (app.openShift == null && app.canSell)
-              Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-                key: const ValueKey('counter-open-shift'),
-                onPressed: app.online ? () => openShiftFromCounter(context, shell) : null,
-                icon: const Icon(Icons.lock_open),
-                label: const Text('Open shift'),
-              )),
+            if (incompleteBusiness && app.isOwner)
+              _Banner(
+                icon: Icons.storefront_outlined,
+                color: scheme.primary,
+                tint: scheme.primaryContainer,
+                text: 'Bills need your business name and address.',
+                action: TextButton(
+                  onPressed: () => shell.open('settings'),
+                  child: const Text('Add business name & address in Settings before billing'),
+                ),
+              ),
+            Row(children: [
+              Expanded(
+                child: Text(closed ? (app.canSell ? 'Shift closed' : 'Viewing parts') : 'Scan or pick parts, then take payment.',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+              ),
+              if (app.feature('fitment')) VehicleChip(onTap: () => chooseVehicle(context)),
+            ]),
           ]);
         },
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 10),
       SizedBox(
-        height: 38,
+        height: 40,
         child: ListView(scrollDirection: Axis.horizontal, children: [
           if ((hiddenByFitment > 0 || showAllFitment) && onToggleFitment != null)
             Padding(
@@ -81,14 +99,45 @@ class FitmentBar extends StatelessWidget {
               child: ChoiceChip(
                 label: Text(c),
                 selected: c == current,
+                showCheckmark: false,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 onSelected: (_) => onCategory(c),
               ),
             ),
         ]),
       ),
-      const SizedBox(height: 14),
+      const SizedBox(height: 12),
     ]);
   }
+}
+
+class _Banner extends StatelessWidget {
+  const _Banner({required this.icon, required this.color, required this.tint, required this.text, required this.action});
+  final IconData icon;
+  final Color color;
+  final Color tint;
+  final String text;
+  final Widget action;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+        decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(12)),
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 10,
+          runSpacing: 6,
+          children: [
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 20, color: color),
+              const SizedBox(width: 10),
+              Text(text, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+            ]),
+            action,
+          ],
+        ),
+      );
 }
 
 /// Opens the shift inline from the Counter, then puts the cursor back in item search.

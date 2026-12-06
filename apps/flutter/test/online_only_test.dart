@@ -198,7 +198,8 @@ void main() {
     final shell = ShellController()..section = 'billing';
     await tester.pumpWidget(AppScope(state: app,
       child: MaterialApp(home: ShellScope(controller: shell, child: const Scaffold(body: BillingScreen())))));
-    await tester.tap(find.text('Oil filter'));
+    // A tile tap adds one at once; a long-press opens the quantity form.
+    await tester.longPress(find.text('Oil filter'));
     await tester.pumpAndSettle();
     app.snapshot = {...app.snapshot, 'products': [{..._filter, 'onlineOnly': true}]};
     await tester.tap(find.text('Add to sale'));

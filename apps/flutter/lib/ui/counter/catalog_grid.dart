@@ -5,6 +5,7 @@ import '../../main.dart';
 import '../photos.dart';
 import '../widgets.dart';
 import '../shell.dart';
+import '../theme.dart';
 import 'counter_actions.dart';
 import 'counter_keys.dart';
 import 'fitment_bar.dart';
@@ -55,7 +56,7 @@ class CounterCatalog extends StatelessWidget {
         }).toList();
         return CustomScrollView(slivers: [
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(wide ? 28 : 16, 20, wide ? 20 : 16, 4),
+            padding: EdgeInsets.fromLTRB(wide ? 20 : 16, 14, wide ? 20 : 16, 0),
             sliver: SliverToBoxAdapter(
               child: FitmentBar(
                 categories: categories,
@@ -74,13 +75,13 @@ class CounterCatalog extends StatelessWidget {
             ]))
           else
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(wide ? 28 : 16, 0, wide ? 20 : 16, wide ? 28 : 96),
+              padding: EdgeInsets.fromLTRB(wide ? 20 : 16, 0, wide ? 20 : 16, wide ? 24 : 96),
               sliver: SliverGrid.builder(
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 240,
-                  mainAxisExtent: 286,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
+                  maxCrossAxisExtent: 186,
+                  mainAxisExtent: 196,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
                 ),
                 itemCount: parts.length,
                 itemBuilder: (context, i) => PartCard(product: parts[i]),
@@ -92,8 +93,39 @@ class CounterCatalog extends StatelessWidget {
   }
 }
 
-/// One part in the counter grid. Its parent [CounterCatalog] rebuilds it when
-/// stock, price level or vehicle change, so it reads state without listening.
+/// Soft tile colours for parts without a photo, picked from the part name.
+const _tileTints = [
+  (Color(0xFFE4EDFD), Color(0xFF1D4FB8)),
+  (Color(0xFFE1F4E8), Color(0xFF12703A)),
+  (Color(0xFFFFF0DB), Color(0xFF9A5B00)),
+  (Color(0xFFEDE7FB), Color(0xFF5B34C9)),
+  (Color(0xFFFDE8EA), Color(0xFFB4232F)),
+  (Color(0xFFDDF4F8), Color(0xFF0B6E86)),
+  (Color(0xFFF1ECE4), Color(0xFF6E5530)),
+  (Color(0xFFE9ECF2), Color(0xFF3F4A5E)),
+];
+
+(Color, Color) tileTint(Object? key, {bool dark = false}) {
+  final text = '${key ?? ''}';
+  var hash = 0;
+  for (final unit in text.codeUnits) {
+    hash = (hash * 31 + unit) & 0x7fffffff;
+  }
+  final (tint, ink) = _tileTints[hash % _tileTints.length];
+  // Dark theme: a deep wash of the colour with light initials.
+  return dark ? (ink.withValues(alpha: 0.28), Color.lerp(ink, Colors.white, 0.6)!) : (tint, ink);
+}
+
+String tileInitials(String name) {
+  final words = name.split(RegExp(r'[\s\-/]+')).where((w) => w.isNotEmpty && RegExp(r'[A-Za-z0-9]').hasMatch(w[0])).toList();
+  if (words.isEmpty) return '?';
+  if (words.length == 1) return words.first.substring(0, words.first.length.clamp(1, 2)).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
+
+/// One part in the counter grid: a tap tile with photo (or coloured initials),
+/// name, price and stock. Its parent [CounterCatalog] rebuilds it when stock,
+/// price level or vehicle change, so it reads state without listening.
 class PartCard extends StatelessWidget {
   const PartCard({super.key, required this.product});
   final Json product;
@@ -104,61 +136,99 @@ class PartCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final service = product['type'] == 'service';
     final stock = app.available('${product['id']}');
-    final low = !service && stock <= (product['reorderLevel'] ?? 0);
+    final low = !service && stock > 0 && stock <= (product['reorderLevel'] ?? 0);
+    final out = !service && stock <= 0;
     final price = app.cart['priceLevel'] == 'wholesale' ? product['wholesalePrice'] : product['retailPrice'];
     final vehicle = app.cart['vehicle'] as Map?;
+    final hasPhoto = app.photosOf('${product['id']}').isNotEmpty;
+    final (tint, ink) = tileTint(product['name'], dark: Theme.of(context).brightness == Brightness.dark);
+    final fit = vehicle == null ? null : titleCase(fitment(product, Map<String, dynamic>.from(vehicle)).status);
+    final sub = [
+      ?fit,
+      ...[product['brand'], product['partNumber'] ?? product['sku']].where((v) => '${v ?? ''}'.trim().isNotEmpty),
+    ].join(' · ');
+    final (badgeBg, badgeFg, badge) = service
+        ? (scheme.surface, scheme.onSurfaceVariant, 'Service')
+        : out
+            ? (Brand.dangerTint, Brand.danger, 'Out')
+            : low
+                ? (Brand.warningTint, Brand.warning, '$stock left')
+                : (scheme.surface, scheme.onSurfaceVariant, '$stock');
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => addPart(context, product),
+        // POS tiles: a tap adds one; long-press (or right-click) asks for quantity and bin.
+        onTap: () => addPart(context, product, quick: true),
+        onLongPress: () => addPart(context, product),
+        onSecondaryTap: () => addPart(context, product),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SizedBox(
-            height: 128,
+            height: 88,
             child: Stack(fit: StackFit.expand, children: [
-              Container(
-                color: scheme.surfaceContainer,
-                child: PartPhoto(product: product),
-              ),
+              if (hasPhoto)
+                ColoredBox(color: scheme.surfaceContainer, child: PartPhoto(product: product, iconSize: 32, cacheWidth: 320))
+              else
+                ColoredBox(
+                  color: tint,
+                  child: Center(
+                    child: Text(tileInitials('${product['name'] ?? ''}'),
+                        style: TextStyle(color: ink, fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+                  ),
+                ),
               Positioned(
-                left: 8,
-                top: 8,
-                child: !service && stock <= 0 && beyondStock(app, product)
-                    ? const StockCaution('Out of stock')
-                    : StatusChip(service ? 'Service' : stock > 0 ? '$stock in stock' : 'Out of stock'),
+                right: 6,
+                top: 6,
+                child: Tooltip(
+                  message: service ? 'Service' : out ? (beyondStock(app, product) ? 'Out of stock (can still sell)' : 'Out of stock') : '$stock in stock',
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: badgeBg,
+                      borderRadius: BorderRadius.circular(6),
+                      boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 3, offset: Offset(0, 1))],
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (!service && !out) ...[Icon(Icons.inventory_2_outlined, size: 11, color: badgeFg), const SizedBox(width: 3)],
+                      Text(badge, style: TextStyle(color: badgeFg, fontSize: 11, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()])),
+                    ]),
+                  ),
+                ),
               ),
-              if (low && stock > 0) const Positioned(right: 8, top: 8, child: StatusChip('Low')),
             ]),
           ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              padding: const EdgeInsets.fromLTRB(10, 8, 6, 6),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text([product['brand'], product['sku']].where((v) => '${v ?? ''}'.trim().isNotEmpty).join(' · '),
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
-                const SizedBox(height: 3),
                 Text('${product['name']}',
-                    maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w700, fontSize: 15)),
-                const SizedBox(height: 3),
-                Text(
-                  [
-                    if (vehicle != null) titleCase(fitment(product, Map<String, dynamic>.from(vehicle)).status),
-                    if ('${product['partNumber'] ?? ''}'.isNotEmpty) '${product['partNumber']}',
-                  ].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+                    maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w700, fontSize: 13.5, height: 1.2)),
+                if (sub.isNotEmpty)
+                  Flexible(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11)),
+                    ),
+                  ),
                 const Spacer(),
                 Row(children: [
                   Expanded(
                     child: Text(app.money(price as num?),
-                        style: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w800, fontSize: 17, letterSpacing: -0.3,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w800, fontSize: 15.5, letterSpacing: -0.3,
                             fontFeatures: const [FontFeature.tabularFigures()])),
                   ),
-                  IconButton.filledTonal(
-                    tooltip: 'Add ${product['name']}',
-                    onPressed: () => addPart(context, product, quick: true),
-                    icon: const Icon(Icons.add),
+                  SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: IconButton.filled(
+                      padding: EdgeInsets.zero,
+                      iconSize: 18,
+                      tooltip: 'Add ${product['name']}',
+                      onPressed: () => addPart(context, product, quick: true),
+                      icon: const Icon(Icons.add),
+                    ),
                   ),
                 ]),
               ]),

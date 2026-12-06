@@ -46,14 +46,18 @@ class _BillingScreenState extends State<BillingScreen> {
     final width = MediaQuery.sizeOf(context).width;
     final Widget body;
     if (width >= 1200) {
+      // Desktop opens on the part tiles (the switcher still offers the list).
+      if (!_tabletPaneSet) {
+        _tabletPaneSet = true;
+        counter.photos = true;
+      }
       final scheme = Theme.of(context).colorScheme;
       body = Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
-          flex: 6,
           child: ListenableBuilder(listenable: counter, builder: (_, _) => CounterLeftPane(category: category, compact: false)),
         ),
-        Expanded(
-          flex: 4,
+        SizedBox(
+          width: width >= 1500 ? 520 : 460,
           child: DecoratedBox(
             decoration: BoxDecoration(color: scheme.surface, border: Border(left: BorderSide(color: Theme.of(context).dividerColor))),
             child: const DeskCartPane(),

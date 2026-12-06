@@ -506,8 +506,9 @@ class _DataListState extends State<DataList> {
                     flex: col.flex,
                     child: Padding(
                       padding: const EdgeInsets.only(right: 10),
-                      child: Text(col.label, textAlign: col.numeric ? TextAlign.right : TextAlign.left,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
+                      child: Text(col.label.toUpperCase(), textAlign: col.numeric ? TextAlign.right : TextAlign.left,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            fontWeight: FontWeight.w800, letterSpacing: 0.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     ),
                   ),
                 if (widget.actions != null) SizedBox(width: widget.actionWidth),
@@ -554,12 +555,18 @@ class EmptyState extends StatelessWidget {
   final Widget? action;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 36),
+        padding: const EdgeInsets.symmetric(vertical: 28),
         child: Center(
           child: Column(children: [
-            Icon(icon, size: 40, color: Theme.of(context).colorScheme.outline),
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHigh, shape: BoxShape.circle),
+              child: Icon(icon, size: 26, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ),
             const SizedBox(height: 10),
-            Text(message, style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center),
+            Text(message, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                textAlign: TextAlign.center),
             if (action != null) ...[const SizedBox(height: 12), action!],
           ]),
         ),
@@ -592,20 +599,30 @@ class Metric extends StatelessWidget {
   final String label;
   final String value;
   @override
-  Widget build(BuildContext context) => Card(
-        child: Container(
-          width: 200,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(border: Border(top: BorderSide(color: Theme.of(context).colorScheme.primary, width: 3))),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 6),
-            FittedBox(
-              child: Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      child: Container(
+        width: 200,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Container(width: 8, height: 8, decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(label,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700, color: scheme.onSurfaceVariant)),
             ),
           ]),
-        ),
-      );
+          const SizedBox(height: 8),
+          FittedBox(
+            child: Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
+          ),
+        ]),
+      ),
+    );
+  }
 }
 
 class SectionTitle extends StatelessWidget {

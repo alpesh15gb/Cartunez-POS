@@ -503,7 +503,6 @@ class _ShellState extends State<Shell> {
     final searchable = tab == null || (tab.search && !tab.isRecordPage(match?.arg));
     if (tab != null && controller.section.isEmpty) controller.section = tab.id;
     final layout = DeviceLayout.of(context);
-    final prefs = UiPrefsScope.maybeOf(context);
     final theme = Theme.of(context);
 
     if (layout == DeviceLayout.phone) {
@@ -532,7 +531,6 @@ class _ShellState extends State<Shell> {
     }
 
     final desktop = layout == DeviceLayout.desktop;
-    final expanded = desktop || (prefs?.railExpanded ?? false);
     final content = desktop
         ? Theme(data: theme.copyWith(visualDensity: VisualDensity.compact), child: widget.child)
         : widget.child;
@@ -543,11 +541,11 @@ class _ShellState extends State<Shell> {
           _Rail(
             workspaces: visible,
             active: onManagerDashboard ? null : active,
-            expanded: expanded,
-            onToggle: desktop || prefs == null ? null : prefs.toggleRail,
             onOpen: (ws) => _openWorkspace(ws, app),
             onDashboard: app.isManager ? () => _go('/dashboard') : null,
             dashboardSelected: onManagerDashboard,
+            onSettings: () => _go('/settings'),
+            settingsSelected: tab?.id == 'settings',
           ),
           Expanded(
             child: Column(children: [
@@ -650,122 +648,148 @@ class _PhoneNav extends StatelessWidget {
 }
 
 class _Rail extends StatelessWidget {
-  const _Rail({required this.workspaces, required this.active, required this.expanded, required this.onToggle,
-    required this.onOpen, required this.onDashboard, required this.dashboardSelected});
+  const _Rail({required this.workspaces, required this.active, required this.onOpen, required this.onDashboard,
+    required this.dashboardSelected, required this.onSettings, required this.settingsSelected});
   final List<Workspace> workspaces;
   final Workspace? active;
-  final bool expanded;
-  final VoidCallback? onToggle;
   final void Function(Workspace) onOpen;
   final VoidCallback? onDashboard;
   final bool dashboardSelected;
+  final VoidCallback onSettings;
+  final bool settingsSelected;
+
+  static String _short(Workspace ws, AppState app) => switch (ws.root) {
+        '/shift' => app.canSell ? 'Shift & reports' : 'Reports',
+        '/purchasing' => 'Purchasing',
+        _ => ws.short,
+      };
 
   @override
   Widget build(BuildContext context) {
     final app = context.app;
     final attention = app.pending.isNotEmpty || app.list('conflicts').any((c) => c['status'] == 'pending');
-    final compact = !expanded;
-    final destinations = <(String, IconData, bool, bool, VoidCallback)>[
+    final destinations = <(String, String, IconData, IconData, bool, bool, VoidCallback)>[
       for (final ws in workspaces) ...[
-        (ws.labelFor(app), ws.icon, ws == active, ws.root == '/shift' && attention, () => onOpen(ws)),
+        (_short(ws, app), ws.labelFor(app), ws.icon, _filled[ws.root] ?? ws.icon, ws == active && !settingsSelected,
+            ws.root == '/shift' && attention, () => onOpen(ws)),
         if (ws.root == '/counter' && onDashboard != null)
-          ('Dashboard', Icons.dashboard_outlined, dashboardSelected, false, onDashboard!),
+          ('Dashboard', 'Dashboard', Icons.dashboard_outlined, Icons.dashboard, dashboardSelected, false, onDashboard!),
       ],
     ];
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 160),
-      width: compact ? 76 : 228,
+    final user = '${app.session?.user['name'] ?? ''}'.trim();
+    final initials = user.isEmpty ? '?' : user.split(RegExp(r'\s+')).take(2).map((w) => w[0].toUpperCase()).join();
+    return Container(
+      width: DeviceLayout.of(context) == DeviceLayout.desktop ? 92 : 80,
       color: Brand.sidebar,
       child: SafeArea(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
-            padding: EdgeInsets.fromLTRB(compact ? 18 : 20, 22, 16, 26),
-            child: Row(children: [
-              const BrandMark(size: 38),
-              if (!compact) ...[
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Cartunez',
-                        style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
-                    Text(
-                      '${app.business['tradingName'] ?? app.business['legalName'] ?? 'Automotive POS'}',
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Brand.sidebarMuted, fontSize: 11),
-                    ),
-                  ]),
-                ),
-              ],
-            ]),
+            padding: const EdgeInsets.fromLTRB(0, 16, 0, 14),
+            child: Tooltip(
+              message: '${app.business['tradingName'] ?? app.business['legalName'] ?? 'Cartunez POS'}',
+              child: const Center(child: BrandMark(size: 42)),
+            ),
           ),
           Expanded(
-            child: ListView(padding: EdgeInsets.zero, children: [
-              for (final (label, icon, selected, showBadge, open) in destinations)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                  child: Tooltip(
-                    message: compact ? label : '',
-                    waitDuration: const Duration(milliseconds: 400),
-                    child: Material(
-                      color: selected ? Brand.sidebarSelection : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(10),
-                        hoverColor: Brand.sidebarHover,
-                        onTap: open,
-                        child: SizedBox(
-                          height: 44,
-                          child: Row(
-                            mainAxisAlignment: compact ? MainAxisAlignment.center : MainAxisAlignment.start,
-                            children: [
-                              if (!compact) const SizedBox(width: 12),
-                              Badge(
-                                isLabelVisible: showBadge,
-                                backgroundColor: const Color(0xFFF0A43A),
-                                smallSize: 8,
-                                child: Icon(icon, size: 20, color: selected ? Brand.tealBright : Brand.sidebarText),
-                              ),
-                              if (!compact) ...[
-                                const SizedBox(width: 13),
-                                Expanded(
-                                  child: Text(label,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: selected ? Brand.tealBright : Brand.sidebarText,
-                                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                                      )),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+            child: ListView(padding: const EdgeInsets.symmetric(horizontal: 6), children: [
+              for (final (label, full, icon, filled, selected, showBadge, open) in destinations)
+                _RailItem(label: label, tooltip: full, icon: selected ? filled : icon, selected: selected, badge: showBadge, onTap: open),
             ]),
           ),
-          if (onToggle != null)
-            IconButton(
-              tooltip: compact ? 'Show labels' : 'Hide labels',
-              onPressed: onToggle,
-              icon: Icon(compact ? Icons.chevron_right : Icons.chevron_left, color: Brand.sidebarText),
-            ),
-          const Divider(color: Brand.sidebarLine),
           Padding(
-            padding: EdgeInsets.all(compact ? 12 : 16),
-            child: compact
-                ? Tooltip(message: app.branchName(app.session?.branchId),
-                    child: const Icon(Icons.storefront_outlined, color: Brand.sidebarMuted))
-                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${app.snapshot['branch']?['name'] ?? app.session?.branchId ?? ''}',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 3),
-                    Text('${app.session?.user['name'] ?? ''} · ${titleCase(app.role)}',
-                        overflow: TextOverflow.ellipsis, style: const TextStyle(color: Brand.sidebarMuted, fontSize: 11)),
-                  ]),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: _RailItem(label: 'Settings', tooltip: 'Settings', icon: settingsSelected ? Icons.settings : Icons.settings_outlined,
+                selected: settingsSelected, badge: false, onTap: onSettings),
+          ),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 6, 8, 14),
+            child: Tooltip(
+              message: '${app.snapshot['branch']?['name'] ?? app.session?.branchId ?? ''}\n$user · ${titleCase(app.role)}',
+              child: Column(children: [
+                CircleAvatar(
+                  radius: 17,
+                  backgroundColor: Brand.sidebarSelection,
+                  child: Text(initials, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800)),
+                ),
+                const SizedBox(height: 5),
+                Text('${app.snapshot['branch']?['name'] ?? app.session?.branchId ?? ''}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Brand.sidebarMuted, fontSize: 10.5)),
+              ]),
+            ),
           ),
         ]),
+      ),
+    );
+  }
+}
+
+const _filled = {
+  '/counter': Icons.point_of_sale,
+  '/orders': Icons.receipt_long,
+  '/catalog': Icons.inventory_2,
+  '/purchasing': Icons.local_shipping,
+  '/people': Icons.people,
+  '/shift': Icons.insights,
+};
+
+class _RailItem extends StatelessWidget {
+  const _RailItem({required this.label, required this.tooltip, required this.icon, required this.selected, required this.badge, required this.onTap});
+  final String label;
+  final String tooltip;
+  final IconData icon;
+  final bool selected;
+  final bool badge;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? Colors.white : Brand.sidebarText;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Tooltip(
+        message: tooltip == label ? '' : tooltip,
+        waitDuration: const Duration(milliseconds: 400),
+        child: Material(
+          color: selected ? Brand.sidebarSelection : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            hoverColor: Brand.sidebarHover,
+            onTap: onTap,
+            child: Stack(children: [
+              if (selected)
+                Positioned(
+                  left: 0, top: 14, bottom: 14,
+                  child: Container(width: 3, decoration: const BoxDecoration(color: Brand.cyan, borderRadius: BorderRadius.horizontal(right: Radius.circular(3)))),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(3, 10, 3, 9),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Badge(
+                    isLabelVisible: badge,
+                    backgroundColor: const Color(0xFFF0A43A),
+                    smallSize: 8,
+                    child: Icon(icon, size: 23, color: selected ? Brand.cyan : Brand.sidebarText),
+                  ),
+                  const SizedBox(height: 5),
+                  Builder(builder: (context) {
+                    final text = Text(label,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: color, fontSize: 11.5, height: 1.15, fontWeight: selected ? FontWeight.w700 : FontWeight.w500));
+                    // One long word (Dashboard, Purchasing) shrinks instead of breaking mid-word.
+                    return label.contains(' ') ? text : FittedBox(fit: BoxFit.scaleDown, child: text);
+                  }),
+                ]),
+              ),
+            ]),
+          ),
+        ),
       ),
     );
   }
@@ -863,19 +887,40 @@ class _WorkspacePageState extends State<WorkspacePage> {
         ),
       ]);
     }
+    final scheme = Theme.of(context).colorScheme;
+    final strip = !managerDashboard && tabs.length > 1;
     return ListView(
-      padding: EdgeInsets.fromLTRB(pad, layout == DeviceLayout.desktop ? 18 : 24, pad, 40),
+      padding: const EdgeInsets.only(bottom: 40),
       children: [
-        Text(managerDashboard ? tab.label : ws.labelFor(app),
-            style: layout == DeviceLayout.desktop ? textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800) : textTheme.headlineMedium),
-        const SizedBox(height: 4),
-        Text(tab.help, style: textTheme.bodySmall),
-        const SizedBox(height: 14),
-        if (!managerDashboard && tabs.length > 1) ...[
-          WorkspaceTabStrip(tabs: tabs, selected: tab.navParent ?? tab.id, onSelect: (t) => context.go(t.path)),
-          SizedBox(height: layout == DeviceLayout.desktop ? 14 : 18),
-        ],
-        body,
+        Container(
+          decoration: BoxDecoration(color: scheme.surface, border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor))),
+          padding: EdgeInsets.fromLTRB(pad, layout == DeviceLayout.phone ? 16 : 18, pad, strip ? 12 : 16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Container(
+                width: 36, height: 36,
+                decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: BorderRadius.circular(10)),
+                child: Icon(ws.icon, size: 20, color: scheme.primary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(managerDashboard ? tab.label : ws.labelFor(app),
+                      style: (layout == DeviceLayout.phone ? textTheme.titleLarge : textTheme.headlineSmall)?.copyWith(fontWeight: FontWeight.w800)),
+                  Text(tab.help, style: textTheme.bodySmall),
+                ]),
+              ),
+            ]),
+            if (strip) ...[
+              const SizedBox(height: 14),
+              WorkspaceTabStrip(tabs: tabs, selected: tab.navParent ?? tab.id, onSelect: (t) => context.go(t.path)),
+            ],
+          ]),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(pad, layout == DeviceLayout.phone ? 14 : 20, pad, 0),
+          child: body,
+        ),
       ],
     );
   }
@@ -891,9 +936,10 @@ class WorkspaceTabStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reorderCount = tabs.any((tab) => tab.id == 'reorder') ? reorderAlerts(context.app).length : 0;
+    final scheme = Theme.of(context).colorScheme;
     return Wrap(
-      spacing: 8,
-      runSpacing: 4,
+      spacing: 6,
+      runSpacing: 6,
       children: [
         for (final tab in tabs)
           ChoiceChip(
@@ -901,6 +947,9 @@ class WorkspaceTabStrip extends StatelessWidget {
             label: Text(tab.id == 'reorder' && reorderCount > 0 ? '${tab.label} ($reorderCount)' : tab.label),
             selected: tab.id == selected,
             showCheckmark: false,
+            side: tab.id == selected ? BorderSide.none : BorderSide(color: scheme.outlineVariant),
+            backgroundColor: scheme.surfaceContainer,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             onSelected: (_) => onSelect(tab),
           ),
       ],
@@ -967,7 +1016,7 @@ class _TopBar extends StatelessWidget {
     ]);
     final scans = {'billing', 'parts', 'bins'}.contains(controller.section);
     return Container(
-      height: layout == DeviceLayout.desktop ? 56 : 64,
+      height: layout == DeviceLayout.desktop ? 60 : 64,
       padding: EdgeInsets.symmetric(horizontal: narrow ? 12 : 24),
       decoration: BoxDecoration(color: scheme.surface, border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor))),
       child: Row(children: [
@@ -978,7 +1027,7 @@ class _TopBar extends StatelessWidget {
             child: Row(children: [
               Flexible(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 460),
+                  constraints: const BoxConstraints(maxWidth: 560),
                   child: TextField(
                     key: controller.section == 'vehicles' ? const ValueKey('vehicle-list-search') : null,
                     controller: controller.search,

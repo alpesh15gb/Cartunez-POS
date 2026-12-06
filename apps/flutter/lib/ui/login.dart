@@ -184,7 +184,7 @@ class _LoginScreenState extends State<LoginScreen> {
       RichText(
         text: const TextSpan(
           style: TextStyle(fontSize: 52, fontWeight: FontWeight.w800, letterSpacing: -2.4, color: Colors.white),
-          children: [TextSpan(text: 'Cartunez'), TextSpan(text: '.', style: TextStyle(color: Brand.tealBright))],
+          children: [TextSpan(text: 'Cartunez'), TextSpan(text: '.', style: TextStyle(color: Brand.red))],
         ),
       ),
       const SizedBox(height: 8),
@@ -217,7 +217,7 @@ class BrandMark extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(color: Brand.tealBright, borderRadius: BorderRadius.circular(size * 0.26)),
+        decoration: BoxDecoration(color: Brand.red, borderRadius: BorderRadius.circular(size * 0.26)),
         child: CustomPaint(painter: _MarkPainter()),
       );
 }
@@ -225,7 +225,7 @@ class BrandMark extends StatelessWidget {
 class _MarkPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Brand.sidebar;
+    final paint = Paint()..color = Colors.white;
     final w = size.width;
     for (final (x, h) in [(0.24, 0.44), (0.42, 0.31), (0.60, 0.44)]) {
       final path = Path()

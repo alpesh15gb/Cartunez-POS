@@ -7,6 +7,7 @@ import 'package:cartunez_pos/core/receipt_print.dart';
 import 'package:cartunez_pos/core/store.dart';
 import 'package:cartunez_pos/main.dart';
 import 'package:cartunez_pos/state/app_state.dart';
+import 'package:cartunez_pos/ui/counter/catalog_grid.dart';
 import 'package:cartunez_pos/ui/counter/counter_panes.dart';
 import 'package:cartunez_pos/ui/counter/held_bills.dart';
 import 'package:cartunez_pos/ui/screens/billing.dart';
@@ -129,7 +130,7 @@ void main() {
   testWidgets('F9 reviews exact cash before posting and resets the counter after confirmation', (tester) async {
     final app = await _ready(tester);
     await _mount(tester, app, const Size(1400, 900));
-    expect(find.byType(PartRow), findsOneWidget); // desktop: dense parts list
+    expect(find.byType(PartCard), findsOneWidget); // desktop: part tiles
     app.updateCart({'lines': _oneFilter});
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.f9);

@@ -318,19 +318,26 @@ class _Tile extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(border: Border(top: BorderSide(color: accent, width: 3))),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Icon(icon, size: 18, color: accent),
-              const SizedBox(width: 8),
-              Expanded(child: Text(title, style: text.bodySmall, overflow: TextOverflow.ellipsis)),
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(9)),
+                child: Icon(icon, size: 19, color: accent),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(title,
+                    style: text.bodySmall?.copyWith(fontWeight: FontWeight.w700, color: scheme.onSurfaceVariant), overflow: TextOverflow.ellipsis),
+              ),
               ?trailing,
-              const Icon(Icons.chevron_right, size: 18),
+              Icon(Icons.chevron_right, size: 18, color: scheme.onSurfaceVariant),
             ]),
-            const SizedBox(height: 6),
-            Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+            const SizedBox(height: 10),
+            Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.5),
                 maxLines: 2, overflow: TextOverflow.ellipsis),
             if (children.isNotEmpty) const SizedBox(height: 8),
             ...children,
