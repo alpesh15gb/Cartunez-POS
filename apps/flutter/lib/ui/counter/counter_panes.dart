@@ -140,9 +140,13 @@ class PartsList extends StatelessWidget {
             ),
           ),
           if (parts.isEmpty)
-            SliverToBoxAdapter(
-              child: EmptyState(message: shell.search.text.isEmpty ? 'No parts in this category.' : 'No part matches "${shell.search.text}".'),
-            )
+            // Same wording and next step as the photo grid ([CounterCatalog]).
+            SliverToBoxAdapter(child: Column(children: [
+              EmptyState(message: saleProducts.isEmpty
+                  ? 'No parts are available for sale.'
+                  : shell.search.text.isEmpty ? 'No parts in this category.' : 'No part matches "${shell.search.text}".'),
+              if (saleProducts.isEmpty && app.canStock) TextButton(onPressed: () => shell.open('parts'), child: const Text('Go to parts')),
+            ]))
           else
             SliverPadding(
               padding: EdgeInsets.fromLTRB(pad, 0, pad, compact ? 110 : 20),
