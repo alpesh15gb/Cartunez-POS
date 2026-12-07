@@ -1,5 +1,19 @@
 # Cartunez POS audit
 
+## 7 December 2026 · UX and reporting review against leading POS apps
+
+Benchmarked against Square, Shopify POS and Lightspeed Retail (the usual top picks in 2026 reviews) and Indian auto-parts billing tools (GoFrugal, VasyERP, Tally, myBillBook). Their reporting habits Cartunez lacked: a like-for-like comparison on the live dashboard (Lightspeed and Square compare with an earlier period), average bill value, reports grouped by area instead of one long list, filters that refresh results at once, and Indian financial-year ranges for GST work.
+
+| Area | Finding | Change |
+| --- | --- | --- |
+| Owner dashboard | Sales tile showed today alone, with no sense of good or bad. | `/dashboard` returns `lastWeek` (same weekday, up to the same time of day). The tile shows "▲ 12% vs Sat last week at this time" and the average bill. |
+| Report picker | 20 reports in one flat list with internal names such as "Cores", "Aging", "Tenders". | Grouped into Sales, Payments & cash, Tax, Stock, Purchasing & claims, with plain titles ("Core charges", "Stock aging", "Payment methods"). |
+| Report filters | Changing Category, Supplier, Cashier or Payment blanked the figures until Run was pressed again; date presets ran at once. | Every filter re-runs the report. Active filters are listed above the results, with a Clear filters button. |
+| Report errors | A timeout left a red line and no next step. | The error carries a Try again button that repeats the same page. |
+| Date presets | No week or financial-year range. | Added This week and, for INR shops, This financial year (from 1 April). |
+
+Not verified on this machine: Flutter, Node.js and git were not installed, so `flutter test`, `npm run test:api` and the browser walkthrough still need running.
+
 ## 20 November 2026 · Live counter reconciliation
 
 The authenticated owner used the production web register running 1.0.2 build 3 and API 1.1.0. The audit opened a zero-float shift and used the barcode entry field with an Enter suffix. Two consecutive entries of GTIN `4006381333931` added two units of `AUDIT-FILTER-01`. Removing the line emptied the cart. Scanning again and taking ₹600 cash produced ₹100 change on invoice `INV-MAIN-3`. Credit note `CR-MAIN-3` refunded ₹500 and returned both units to the original sellable bin.

@@ -91,6 +91,28 @@ export async function dashboard(db: Database, actor: Actor, query: any = {}) {
     }
   }
   totals.net = totals.gross - totals.returns;
+
+  // ---- Same weekday last week, up to the same time of day ----
+  // A like-for-like comparison (as Square and Lightspeed show it): a morning
+  // check is not compared with a whole day.
+  const lastWeekAt = new Date(at.getTime() - 7 * 86400000);
+  const lastWeekDay = z.day(lastWeekAt);
+  const cutoffIso = lastWeekAt.toISOString();
+  const compare = { day: lastWeekDay, sales: 0, net: 0, margin: 0 };
+  for (const sale of invoices) {
+    if (z.day(sale.createdAt) !== lastWeekDay || sale.createdAt > cutoffIso) continue;
+    compare.sales++;
+    compare.net += sale.lines.reduce((n: number, l: any) => n + l.total, 0);
+    compare.margin += sale.lines.reduce((n: number, l: any) => n + lineMargin(l), 0);
+  }
+  for (const credit of returns) {
+    if (z.day(credit.createdAt) !== lastWeekDay || credit.createdAt > cutoffIso) continue;
+    for (const line of credit.lines) {
+      compare.net -= line.total;
+      compare.margin -= line.total - line.tax - line.cost;
+    }
+  }
+
   const topItems = [...items.values()].filter((r) => r.revenue > 0)
     .sort((a, b) => b.revenue - a.revenue || a.sku.localeCompare(b.sku)).slice(0, 5);
 
@@ -178,6 +200,7 @@ export async function dashboard(db: Database, actor: Actor, query: any = {}) {
     day: today,
     generatedAt: now(),
     today: totals,
+    lastWeek: compare,
     hourly,
     tills,
     lowStock: { count: low.length, rows: low.slice(0, 8) },

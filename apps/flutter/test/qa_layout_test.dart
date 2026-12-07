@@ -230,7 +230,7 @@ void main() {
       expect(app.calls.where((c) => c.startsWith('/reports/daily-sales')), isEmpty);
       expect(find.text('Reports & settings'), findsWidgets);
       expect(find.text('Shift, reports & settings'), findsNothing);
-      expect(find.text('Valuation report'), findsOneWidget);
+      expect(find.text('Stock valuation report'), findsOneWidget);
       expect(find.text('null'), findsNothing);
     });
 

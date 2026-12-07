@@ -16,6 +16,23 @@ String plural(Object? count, String one, [String? many]) {
   return '$n ${n == 1 ? one : many ?? '${one}s'}';
 }
 
+/// Change in net sales against a comparison figure: a label such as "▲ 12%"
+/// and the sign of the change (1, 0 or -1).
+(String, int) salesComparison(num now, num before) {
+  if (now == before) return ('No change', 0);
+  if (before <= 0) return (now > before ? '▲ Up' : '▼ Down', now > before ? 1 : -1);
+  final pct = (now - before) * 100 / before;
+  final sign = pct > 0 ? 1 : -1;
+  final rounded = pct.abs() >= 10 ? pct.abs().round().toString() : pct.abs().toStringAsFixed(1);
+  return ('${sign > 0 ? '▲' : '▼'} $rounded%', sign);
+}
+
+/// "Fri" for "2026-11-20"; "same day" when the day cannot be read.
+String weekdayName(Object? day) {
+  final parsed = DateTime.tryParse('${day ?? ''}');
+  return parsed == null ? 'same day' : const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][parsed.weekday - 1];
+}
+
 /// Live overview for the owner: tills, today's sales and margin by hour, stock
 /// alerts, online orders, customer dues, shift variances and top items. Polls
 /// the server every [refreshEvery] while the screen is visible and the app is
@@ -139,6 +156,12 @@ class CommandCenterState extends State<CommandCenter> with WidgetsBindingObserve
       return '${b.hour.toString().padLeft(2, '0')}:${b.minute.toString().padLeft(2, '0')}';
     }
     final marginPct = n(today['net']) > 0 ? ' (${(n(today['margin']) * 100 / n(today['net'])).toStringAsFixed(1)}%)' : '';
+    final averageBill = n(today['sales']) > 0 ? n(today['gross']) / n(today['sales']) : null;
+    final lastWeek = d['lastWeek'] is Map ? part('lastWeek') : null;
+    // Nothing to compare when neither day has any sales yet.
+    final comparison = lastWeek == null || (n(today['sales']) == 0 && n(lastWeek['sales']) == 0)
+        ? null
+        : salesComparison(n(today['net']), n(lastWeek['net']));
 
     final tiles = <_Tile>[
       _Tile(
@@ -169,7 +192,21 @@ class CommandCenterState extends State<CommandCenter> with WidgetsBindingObserve
         wide: true,
         onTap: () => open('/reports/daily-sales'),
         children: [
+          if (comparison != null)
+            Padding(
+              key: const ValueKey('sales-comparison'),
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text(
+                '${comparison.$1} vs ${weekdayName(lastWeek!['day'])} last week at this time (${app.money(n(lastWeek['net']))})',
+                style: text.bodySmall?.copyWith(fontWeight: FontWeight.w700, color: switch (comparison.$2) {
+                  > 0 => Theme.of(context).colorScheme.primary,
+                  < 0 => Theme.of(context).colorScheme.error,
+                  _ => Theme.of(context).colorScheme.onSurfaceVariant,
+                }),
+              ),
+            ),
           _Line('Margin', '${app.money(n(today['margin']))}$marginPct'),
+          if (averageBill != null) _Line('Average bill', app.money(averageBill.round())),
           if (n(today['returns']) > 0) _Line('Refunds', app.money(n(today['returns']))),
           const SizedBox(height: 8),
           SizedBox(height: 150, child: HourlyChart(rows(d['hourly']), money: (v) => app.money(v))),

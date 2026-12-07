@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 Map<String, dynamic> _board(int net) => {
       'day': '2026-11-21', 'currency': 'INR', 'pendingConflicts': 0,
       'today': {'sales': 4, 'gross': net, 'returns': 0, 'net': net, 'tax': 0, 'margin': net ~/ 4},
+      'lastWeek': {'day': '2026-11-14', 'sales': 2, 'net': 50000, 'margin': 10000},
       'hourly': [for (var h = 0; h < 24; h++) {'hour': h, 'sales': h == 11 ? 4 : 0, 'net': h == 11 ? net : 0, 'margin': h == 11 ? net ~/ 4 : 0}],
       'tills': [
         {'shiftId': 's1', 'userId': 'u1', 'userName': 'Ravi', 'counter': 'Front counter', 'openedAt': '2026-11-21T03:30:00Z',
@@ -57,6 +58,9 @@ void main() {
     expect(find.text('Shift cash differences (7 days)'), findsOneWidget);
     expect(find.textContaining('Short'), findsOneWidget);
     expect(find.byType(HourlyChart), findsOneWidget);
+    // First load: ₹1,000 today against ₹500 last Saturday, 4 bills of ₹250.
+    expect(find.textContaining('▲ 100% vs Sat last week'), findsOneWidget);
+    expect(find.text('Average bill'), findsOneWidget);
     // Phone: one column, every tile as wide as the screen.
     final tile = tester.getSize(find.byKey(const ValueKey('tile-sales')));
     expect(tile.width, closeTo(375 - 32, 0.5));
@@ -84,6 +88,14 @@ void main() {
     expect(app.paths.last, '/dashboard?deadDays=180');
     expect(tester.takeException(), isNull);
     app.dispose();
+  });
+
+  test('sales comparison labels the change against last week', () {
+    expect(salesComparison(112000, 100000), ('▲ 12%', 1));
+    expect(salesComparison(95500, 100000), ('▼ 4.5%', -1));
+    expect(salesComparison(100000, 100000), ('No change', 0));
+    expect(salesComparison(5000, 0), ('▲ Up', 1));
+    expect(weekdayName('2026-11-20'), 'Fri');
   });
 
   testWidgets('a failed load says so and offers a retry', (tester) async {
