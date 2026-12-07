@@ -126,6 +126,14 @@ test("command center, GSTR-1, Tally and Excel exports agree with the sales and t
     if (cabin) assert.equal(cabin.value, cabin.quantity * 50000 + cabin.quantity * Math.round(1000 / 10));
     assert.ok(future.deadStock.value > 0);
     await call("dashboard?deadDays=3", owner, undefined, 400);
+    // Same weekday last week, up to the same time: nothing yet in this fixture...
+    assert.deepEqual([board.lastWeek.sales, board.lastWeek.net], [0, 0]);
+    // ...and a week from now, today's figures are the comparison.
+    const nextWeek = await call(`dashboard?at=${new Date(Date.now() + 7 * 86400000).toISOString()}`, owner);
+    assert.equal(nextWeek.lastWeek.day, today);
+    assert.equal(nextWeek.lastWeek.sales, 3);
+    assert.equal(nextWeek.lastWeek.net, board.today.net);
+    assert.equal(nextWeek.lastWeek.margin, board.today.margin);
 
     // ---------- GSTR-1 against the tax report ----------
     const tax = await call(`reports/tax?${range}`, owner);

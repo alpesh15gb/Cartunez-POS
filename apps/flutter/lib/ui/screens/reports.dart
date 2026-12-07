@@ -74,6 +74,38 @@ const _reportLabels = {
 
 String reportLabel(String key) => _reportLabels[key] ?? humanize(key);
 
+/// The report picker's sections, in menu order (every name in [_reports]).
+const reportGroups = <(String, List<String>)>[
+  ('Sales', ['daily-sales', 'sales', 'returns', 'discounts', 'margin', 'fitment']),
+  ('Payments & cash', ['tenders', 'shifts', 'cash-movements']),
+  ('Tax', ['tax']),
+  ('Stock', ['valuation', 'stock-by-bin', 'stock-movement', 'low-stock', 'fast-moving', 'slow-moving', 'aging']),
+  ('Purchasing & claims', ['purchase-receipts', 'warranty', 'cores']),
+];
+
+const _reportTitles = {
+  'sales': 'Sales by bill',
+  'returns': 'Returns & credit notes',
+  'margin': 'Profit margin',
+  'shifts': 'Shift closings',
+  'tenders': 'Payment methods',
+  'valuation': 'Stock valuation',
+  'stock-by-bin': 'Stock by bin',
+  'stock-movement': 'Stock movements',
+  'fast-moving': 'Fast-moving parts',
+  'slow-moving': 'Slow-moving parts',
+  'aging': 'Stock aging',
+  'purchase-receipts': 'Purchase receipts',
+  'tax': 'GST / tax',
+  'warranty': 'Warranty claims',
+  'cores': 'Core charges',
+  'fitment': 'Fitment overrides',
+  'cash-movements': 'Cash in & out',
+};
+
+/// The name staff see for a report, such as "Profit margin" for `margin`.
+String reportTitle(String name) => _reportTitles[name] ?? humanize(name);
+
 /// [labels] (QA #12) renames columns, for example `gross` to "Net billed";
 /// money columns keep their "(INR)" suffix.
 String reportCsv(List<Map> rows, {required String currency, Map<String, String> labels = const {}}) {
@@ -312,16 +344,24 @@ class _ReportsScreenState extends State<ReportsScreen> {
       isExpanded: true,
       decoration: InputDecoration(labelText: title),
       items: [const DropdownMenuItem(value: '', child: Text('All')), for (final choice in choices) DropdownMenuItem(value: choice.$1, child: Text(choice.$2, overflow: TextOverflow.ellipsis))],
-      onChanged: busy ? null : (value) => changeFilter(() => setValue(value ?? '')),
+      // A changed filter refreshes the figures straight away, as a date preset
+      // does, instead of blanking them until Run is pressed again.
+      onChanged: busy ? null : (value) => _applyFilter(() => setValue(value ?? '')),
     ),
   );
 
-  void _applyDatePreset(DateTimeRange next) {
-    changeFilter(() => range = next);
+  bool get hasExtraFilters => category.isNotEmpty || supplier.isNotEmpty || cashier.isNotEmpty || payment.isNotEmpty;
+
+  /// Applies [change] and runs the report again when it has a period to run for.
+  void _applyFilter(VoidCallback change) {
+    changeFilter(change);
+    if (range == null && !_snapshotReports.contains(name)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && report == null && !busy) run();
     });
   }
+
+  void _applyDatePreset(DateTimeRange next) => _applyFilter(() => range = next);
 
   @override
   Widget build(BuildContext context) {
@@ -364,9 +404,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final datePresets = <(String, DateTimeRange)>[
       ('Today', DateTimeRange(start: today, end: today)),
       ('Yesterday', DateTimeRange(start: yesterday, end: yesterday)),
+      ('This week', DateTimeRange(start: DateTime(today.year, today.month, today.day - (today.weekday - 1)), end: today)),
       ('Last 7 days', DateTimeRange(start: DateTime(today.year, today.month, today.day - 6), end: today)),
       ('This month', DateTimeRange(start: DateTime(today.year, today.month, 1), end: today)),
       ('Last month', DateTimeRange(start: DateTime(today.year, today.month - 1, 1), end: DateTime(today.year, today.month, 0))),
+      // Indian financial year (1 April – 31 March), for GST and accounts.
+      if (app.settings['currency'] == 'INR')
+        ('This financial year', DateTimeRange(start: DateTime(today.month >= 4 ? today.year : today.year - 1, 4, 1), end: today)),
     ];
     final canOpenDocument = const {'sales', 'discounts', 'margin', 'returns', 'tax', 'cores', 'fitment'}.contains(name);
     final canOpenPart = app.canStock && const {'valuation', 'stock-by-bin', 'low-stock', 'fast-moving', 'slow-moving', 'aging'}.contains(name);
@@ -382,7 +426,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final scheme = Theme.of(context).colorScheme;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // QA #12: the heading names the report on screen.
-      Text('${humanize(name)} report', key: const ValueKey('report-heading'), style: Theme.of(context).textTheme.titleLarge),
+      Text('${reportTitle(name)} report', key: const ValueKey('report-heading'), style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 10),
       // QA #12: report, period, branch and Run / Export stay together in one
       // group for every report type; per-report filters follow below.
@@ -394,9 +438,34 @@ class _ReportsScreenState extends State<ReportsScreen> {
             isExpanded: true,
             initialValue: name,
             decoration: const InputDecoration(labelText: 'Report'),
-            items: [for (final n in names) DropdownMenuItem(value: n, child: Text(humanize(n), overflow: TextOverflow.ellipsis))],
+            // Grouped like the reports menus of mainstream POS back offices:
+            // a section heading (not selectable) above its reports.
+            items: [
+              for (final (group, members) in reportGroups)
+                if (members.any(names.contains)) ...[
+                  DropdownMenuItem(
+                    value: '§$group',
+                    enabled: false,
+                    child: Text(group.toUpperCase(), style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w700, letterSpacing: 0.6, color: scheme.onSurfaceVariant)),
+                  ),
+                  for (final n in members)
+                    if (names.contains(n))
+                      DropdownMenuItem(value: n, child: Padding(
+                          padding: const EdgeInsets.only(left: 12),
+                          child: Text(reportTitle(n), overflow: TextOverflow.ellipsis))),
+                ],
+            ],
+            selectedItemBuilder: (context) => [
+              for (final (group, members) in reportGroups)
+                if (members.any(names.contains)) ...[
+                  Text(group, overflow: TextOverflow.ellipsis),
+                  for (final n in members)
+                    if (names.contains(n)) Text(reportTitle(n), overflow: TextOverflow.ellipsis),
+                ],
+            ],
             onChanged: busy ? null : (v) {
-              if (v == null || v == name) return;
+              if (v == null || v == name || !names.contains(v)) return;
               _selectReport(v);
               widget.onNameChanged?.call(name);
             },
@@ -465,6 +534,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
         if (_tenderFilters.contains(name)) filter('Payment', payment, [
           ('Cash','Cash'), ('Card','Card'), ('UPI','UPI'), if (name == 'tenders') ...[('Online','Online'),('Credit','Credit'),('Advance','Advance'),('Exchange','Exchange')]],
           (value) => payment = value),
+        if (hasExtraFilters)
+          TextButton.icon(
+            key: const ValueKey('report-clear-filters'),
+            onPressed: busy ? null : () => _applyFilter(() {
+              category = '';
+              supplier = '';
+              cashier = '';
+              payment = '';
+            }),
+            icon: const Icon(Icons.filter_alt_off_outlined),
+            label: const Text('Clear filters'),
+          ),
         // WS-F: GSTR-1 and Tally, for the accountant.
         if (app.isManager) OutlinedButton.icon(onPressed: () => showAccountingExports(context, range: range),
             icon: const Icon(Icons.account_balance_outlined), label: const Text('GST & Tally')),
@@ -472,7 +553,29 @@ class _ReportsScreenState extends State<ReportsScreen> {
           OutlinedButton.icon(onPressed: busy ? null : () => compareTenderStatement(context, range: range, method: payment),
             icon: const Icon(Icons.compare_arrows), label: const Text('Compare provider CSV')),
       ]),
-      if (errorMessage != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(errorMessage!, style: TextStyle(color: scheme.error))),
+      if (errorMessage != null)
+        Padding(
+          key: const ValueKey('report-error'),
+          padding: const EdgeInsets.only(top: 12),
+          child: Wrap(spacing: 12, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Text(errorMessage!, style: TextStyle(color: scheme.error)),
+            OutlinedButton.icon(
+              onPressed: busy ? null : () => run(nextPage: page, continuing: page > 0),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Try again'),
+            ),
+          ]),
+        ),
+      if (report != null && hasExtraFilters)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text('Filtered: ${[
+            if (category.isNotEmpty) category,
+            if (supplier.isNotEmpty) app.list('suppliers').where((s) => '${s['id']}' == supplier).map((s) => '${s['name']}').firstOrNull ?? 'supplier',
+            if (cashier.isNotEmpty) app.userName(cashier),
+            if (payment.isNotEmpty) payment,
+          ].join(' · ')}', style: Theme.of(context).textTheme.bodySmall),
+        ),
       // QA #12: a clear prompt instead of a blank area before the first run.
       if (report == null && !busy && errorMessage == null)
         Padding(
@@ -481,7 +584,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           child: Column(children: [
             Icon(Icons.bar_chart, size: 40, color: scheme.outline),
             const SizedBox(height: 8),
-            Text('Press Run report to see ${humanize(name).toLowerCase()} for $period.', textAlign: TextAlign.center),
+            Text('Press Run report to see ${reportTitle(name).toLowerCase()} for $period.', textAlign: TextAlign.center),
           ]),
         ),
       if (report != null) ...[
