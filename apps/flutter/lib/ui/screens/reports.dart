@@ -518,15 +518,29 @@ class _ReportsScreenState extends State<ReportsScreen> {
       ]),
       if (!_snapshotReports.contains(name)) ...[
         const SizedBox(height: 8),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final (label, preset) in datePresets)
-            ChoiceChip(
-              label: Text(label),
-              selected: range != null && range!.start == preset.start && range!.end == preset.end,
-              visualDensity: VisualDensity.compact,
-              onSelected: busy ? null : (_) => _applyDatePreset(preset),
-            ),
-        ]),
+        Builder(builder: (context) {
+          final chips = [
+            for (final (label, preset) in datePresets)
+              ChoiceChip(
+                label: Text(label),
+                selected: range != null && range!.start == preset.start && range!.end == preset.end,
+                visualDensity: VisualDensity.compact,
+                onSelected: busy ? null : (_) => _applyDatePreset(preset),
+              ),
+          ];
+          // Phones: one row that scrolls sideways, so the presets do not push
+          // the figures below the fold.
+          if (MediaQuery.sizeOf(context).width < 600) {
+            return SingleChildScrollView(
+              key: const ValueKey('report-date-presets'),
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                for (final (i, chip) in chips.indexed) Padding(padding: EdgeInsets.only(left: i == 0 ? 0 : 6), child: chip),
+              ]),
+            );
+          }
+          return Wrap(key: const ValueKey('report-date-presets'), spacing: 6, runSpacing: 6, children: chips);
+        }),
       ],
       const SizedBox(height: 10),
       Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
