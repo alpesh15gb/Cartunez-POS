@@ -364,3 +364,68 @@ Future<void> showCounterKeys(BuildContext context) => showDialog<void>(
         actions: [FilledButton(onPressed: () => Navigator.pop(dialog), child: const Text('Close'))],
       ),
     );
+
+/// The coloured function-key bar under the desktop counter: every F-key as a
+/// button, so the mouse and the keyboard reach the same actions.
+class CounterKeyBar extends StatelessWidget {
+  const CounterKeyBar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.appRead;
+    return ListenableBuilder(listenable: Listenable.merge([app.cartState, app]), builder: (context, _) => _bar(context));
+  }
+
+  Widget _bar(BuildContext context) {
+    final app = context.appRead;
+    final hasLines = (app.cart['lines'] as List).isNotEmpty;
+    final shell = context.getInheritedWidgetOfExactType<ShellScope>()?.notifier;
+    final keys = <(String, String, Color, VoidCallback?)>[
+      ('F1', 'Search', const Color(0xFF1D5FD1), () => focusScan(context)),
+      ('F2', 'Customer', const Color(0xFF0E7C86), () => editCustomerVehicle(context)),
+      ('F4', 'Hold', const Color(0xFFC2560C), hasLines ? () => parkWithPrompt(context) : null),
+      ('F5', 'Recall', const Color(0xFF8A5A00), shell == null ? null : () => showParked(context, shell)),
+      ('F8', 'Discount', const Color(0xFFB4235A), hasLines ? () => editDiscount(context) : null),
+      if (app.tenderTypes.contains('UPI')) ('F6', 'UPI', const Color(0xFF5B34C9), hasLines ? () => startCheckout(context, tender: 'UPI') : null),
+      if (app.tenderTypes.contains('Card')) ('F7', 'Card', const Color(0xFF164AA6), hasLines ? () => startCheckout(context, tender: 'Card') : null),
+      ('F10', 'Split', const Color(0xFF586378), hasLines ? () => startCheckout(context, split: true) : null),
+      ('F9', 'Cash', const Color(0xFF12803F), hasLines ? () => expressCash(context) : null),
+    ];
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      key: const ValueKey('counter-key-bar'),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: BoxDecoration(color: scheme.surface, border: Border(top: BorderSide(color: Theme.of(context).dividerColor))),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          for (final (key, label, color, onTap) in keys)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: Material(
+                color: onTap == null ? scheme.surfaceContainerHigh : color,
+                borderRadius: BorderRadius.circular(9),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: ValueKey('key-bar-$key'),
+                  onTap: onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(key, style: TextStyle(
+                          fontSize: 11, fontWeight: FontWeight.w800,
+                          color: onTap == null ? scheme.onSurfaceVariant : Colors.white.withValues(alpha: 0.8))),
+                      const SizedBox(width: 6),
+                      Text(label, style: TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w700,
+                          color: onTap == null ? scheme.onSurfaceVariant : Colors.white)),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}

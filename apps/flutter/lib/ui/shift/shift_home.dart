@@ -54,11 +54,24 @@ class ShiftsScreen extends StatelessWidget {
             Text(app.canSell ? 'Open a shift with the cash in the drawer to start selling.' : 'Only sales staff open shifts.',
                 style: theme.textTheme.bodySmall)
           else
-            Wrap(spacing: 24, runSpacing: 6, children: [
-              _Figure('Opening cash', app.money(mine['openingCash'] as num?)),
-              _Figure('Expected in drawer', app.money(app.expectedCash(mine)), key: const ValueKey('expected-cash')),
-              _Figure('Bills', '${app.list('invoices').where((i) => i['shiftId'] == mine['id']).length}'),
-            ]),
+            Builder(builder: (context) {
+              // Shift summary at a glance: money in, money out and what the drawer should hold.
+              final moves = app.shiftState.cashMovements(mine);
+              int moved(String direction) => moves.where((m) => m['direction'] == direction).fold(0, (s, m) => s + (m['amount'] as int));
+              final bills = app.list('invoices').where((i) => i['shiftId'] == mine['id']).toList();
+              final sales = bills.where((i) => i['status'] != 'void').fold<int>(0, (s, i) => s + ((i['total'] as num?) ?? 0).toInt());
+              final tileWidth = phone ? (MediaQuery.sizeOf(context).width - 32 - 36 - 10) / 2 : 180.0;
+              return Wrap(spacing: 10, runSpacing: 10, children: [
+                KpiTile(label: 'Opening cash', value: app.money(mine['openingCash'] as num?), icon: Icons.account_balance_wallet_outlined,
+                    color: Brand.teal, width: tileWidth),
+                KpiTile(label: 'Sales this shift', value: app.money(sales), icon: Icons.trending_up, color: Brand.pay, width: tileWidth,
+                    note: '${bills.length} bill${bills.length == 1 ? '' : 's'}'),
+                KpiTile(label: 'Cash in', value: app.money(moved('in')), icon: Icons.south_west, color: const Color(0xFF0E7C86), width: tileWidth),
+                KpiTile(label: 'Cash out', value: app.money(moved('out')), icon: Icons.north_east, color: Brand.danger, width: tileWidth),
+                KpiTile(key: const ValueKey('expected-cash'), label: 'Expected in drawer', value: app.money(app.expectedCash(mine)),
+                    icon: Icons.point_of_sale, color: Brand.upi, width: tileWidth),
+              ]);
+            }),
           const SizedBox(height: 16),
           Builder(builder: (context) {
             final buttons = [
@@ -133,13 +146,3 @@ class ShiftsScreen extends StatelessWidget {
   }
 }
 
-class _Figure extends StatelessWidget {
-  const _Figure(this.label, this.value, {super.key});
-  final String label;
-  final String value;
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(label, style: Theme.of(context).textTheme.bodySmall),
-        Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-      ]);
-}

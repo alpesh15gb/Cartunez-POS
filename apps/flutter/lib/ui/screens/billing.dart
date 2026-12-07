@@ -54,10 +54,16 @@ class _BillingScreenState extends State<BillingScreen> {
       final scheme = Theme.of(context).colorScheme;
       body = Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
-          child: ListenableBuilder(listenable: counter, builder: (_, _) => CounterLeftPane(category: category, compact: false)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: ListenableBuilder(listenable: counter, builder: (_, _) => CounterLeftPane(category: category, compact: false)),
+            ),
+            const CounterKeyBar(),
+          ]),
         ),
         SizedBox(
-          width: width >= 1500 ? 520 : 460,
+          // Wide screens get the full bill grid (with discount and tax columns).
+          width: width >= 1700 ? 700 : width >= 1500 ? 580 : 460,
           child: DecoratedBox(
             decoration: BoxDecoration(color: scheme.surface, border: Border(left: BorderSide(color: Theme.of(context).dividerColor))),
             child: const DeskCartPane(),

@@ -19,7 +19,7 @@ class Brand {
   static const upiTint = Color(0xFFEDE7FB);
   static const ink = Color(0xFF121722);
   static const muted = Color(0xFF586378);
-  static const canvas = Color(0xFFF1F3F7);
+  static const canvas = Color(0xFFEEF1F6);
   static const line = Color(0xFFE0E5ED);
   static const neutralTint = Color(0xFFE8ECF2);
   static const sidebar = Color(0xFF121722);
@@ -32,6 +32,21 @@ class Brand {
   static const dangerTint = Color(0xFFFDECEA);
   static const warning = Color(0xFF8A5A00);
   static const warningTint = Color(0xFFFFF4DB);
+
+  /// Module colours: each workspace gets one, on the home launcher tiles and
+  /// the workspace heading, so staff learn sections by colour as well as name.
+  static const modules = <String, Color>{
+    '/home': Color(0xFF1D5FD1),
+    '/counter': Color(0xFF12803F),
+    '/orders': Color(0xFF1D5FD1),
+    '/catalog': Color(0xFFC2560C),
+    '/purchasing': Color(0xFF5B34C9),
+    '/people': Color(0xFF0E7C86),
+    '/shift': Color(0xFFB4235A),
+    '/settings': Color(0xFF586378),
+  };
+
+  static Color module(String root) => modules[root] ?? teal;
 }
 
 /// The palette that changes between light, dark and high-contrast light.
@@ -199,7 +214,7 @@ ThemeData buildTheme([Appearance appearance = Appearance.light]) {
       elevation: 0,
       color: p.surface,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: const BorderRadius.all(Radius.circular(12)), side: side),
+      shape: RoundedRectangleBorder(borderRadius: const BorderRadius.all(Radius.circular(14)), side: side),
     ),
     chipTheme: ChipThemeData(
       shape: RoundedRectangleBorder(borderRadius: chipRadius, side: side),

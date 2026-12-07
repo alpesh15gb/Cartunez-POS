@@ -57,7 +57,8 @@ void main() {
         expect(pathForId(tab.id), tab.path);
       }
     }
-    expect(workspaces.length, 7); // Settings is its own section.
+    expect(workspaces.length, 8); // Home and Settings are sections of their own.
+    expect(matchPath('/home')?.tab.id, 'home');
     expect(matchPath('/orders/invoices/INV-7')?.arg, 'INV-7');
     expect(matchPath('/reports/tax')?.tab.id, 'reports');
     expect(matchPath('/shift/tender')?.tab.id, 'tender');
@@ -179,5 +180,35 @@ void main() {
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(Uri.parse(_location(tester)).queryParameters['from'], '/purchasing/bills');
     expect(redirectFor(_signedIn('owner'), Uri.parse(_location(tester))), '/purchasing/bills');
+  });
+
+  testWidgets("Home launcher: session card, quick actions and a tile per section", (tester) async {
+    final app = _signedIn("cashier");
+    await _open(tester, app, "/home", const Size(1400, 900));
+    expect(find.byKey(const ValueKey("home-launcher")), findsOneWidget);
+    expect(find.text("Choose where you want to work"), findsOneWidget);
+    expect(find.byKey(const ValueKey("session-card")), findsOneWidget);
+    expect(find.text("Drawer closed"), findsOneWidget);
+    expect(find.byKey(const ValueKey("home-tile-/counter")), findsOneWidget);
+    expect(find.byKey(const ValueKey("top-user-chip")), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey("home-tile-/counter")));
+    await tester.pumpAndSettle();
+    expect(_location(tester), "/counter");
+    // The brand mark at the top of the rail goes back home.
+    await tester.tap(find.byKey(const ValueKey("rail-home")));
+    await tester.pumpAndSettle();
+    expect(_location(tester), "/home");
+  });
+
+  testWidgets("staff still land on their work, not the launcher", (tester) async {
+    await _open(tester, _signedIn("cashier"), "/", const Size(1400, 900));
+    expect(_location(tester), "/counter");
+  });
+
+  testWidgets("desktop counter shows the coloured F-key bar", (tester) async {
+    await _open(tester, _signedIn("cashier"), "/counter", const Size(1400, 900));
+    expect(find.byKey(const ValueKey("counter-key-bar")), findsOneWidget);
+    expect(find.byKey(const ValueKey("key-bar-F1")), findsOneWidget);
+    expect(find.byKey(const ValueKey("key-bar-F9")), findsOneWidget);
   });
 }

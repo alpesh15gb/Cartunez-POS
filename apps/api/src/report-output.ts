@@ -24,7 +24,7 @@ const movementLabels: Record<string, string> = {
 };
 const labelsFor = (name: string): Record<string, string> =>
   name === "daily-sales" || name === "sales" ? salesKpiLabels
-    : name === "fast-moving" || name === "slow-moving" ? movementLabels
+    : ["fast-moving", "slow-moving", "staff-sales", "category-sales"].includes(name) ? movementLabels
     : name === "tenders" ? {
       collected: "Money collected", refunded: "Money refunded", net: "Net money", accountApplied: "Non-cash settlement",
       accountReturned: "Non-cash credit", accountNet: "Net non-cash settlement",
