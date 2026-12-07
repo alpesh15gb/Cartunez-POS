@@ -15,9 +15,10 @@ import 'accounting_exports.dart';
 import 'inventory.dart' show editProduct;
 import 'receipt.dart';
 import 'tender_comparison.dart';
+import 'report_chart.dart';
 
 const _reports = [
-  'daily-sales', 'sales', 'returns', 'discounts', 'margin', 'shifts', 'tenders', 'valuation', 'stock-by-bin', 'stock-movement',
+  'daily-sales', 'staff-sales', 'category-sales', 'sales', 'returns', 'discounts', 'margin', 'shifts', 'tenders', 'valuation', 'stock-by-bin', 'stock-movement',
   'low-stock', 'fast-moving', 'slow-moving', 'aging', 'purchase-receipts', 'tax', 'warranty', 'cores', 'fitment', 'cash-movements',
 ];
 const _stockReports = [
@@ -47,6 +48,8 @@ const _reportColumns = {
   'cash-movements': ['createdAt', 'userId', 'direction', 'amount', 'reason'],
   'tenders': ['type', 'collected', 'refunded', 'net', 'accountApplied', 'accountReturned'],
   'fitment': ['number', 'date', 'sku', 'status', 'reason', 'quantity', 'total'],
+  'staff-sales': ['userId', 'lines', 'quantity', 'revenue', 'margin', 'share'],
+  'category-sales': ['category', 'lines', 'quantity', 'revenue', 'margin', 'share'],
 };
 // QA #12: sales KPIs say whether they are before or after discount. The
 // same names head the CSV / Excel columns ([salesKpiLabels]; the API keeps
@@ -59,6 +62,7 @@ const salesKpiLabels = {
 /// Reports whose exports use [salesKpiLabels] for their column headings.
 const salesKpiReports = {'daily-sales', 'sales'};
 const movementLabels = {'quantity': 'Net units', 'revenue': 'Net billed'};
+const _movementReports = {'fast-moving', 'slow-moving', 'staff-sales', 'category-sales'};
 const tenderLabels = {'collected':'Money collected','refunded':'Money refunded','net':'Net money',
   'accountApplied':'Non-cash settlement','accountReturned':'Non-cash credit','accountNet':'Net non-cash settlement'};
 
@@ -68,7 +72,7 @@ const salesKpiDefinitions = 'Billed before discount = Net billed + Discounts · 
 
 const _reportLabels = {
   ...salesKpiLabels,
-  'cashierId': 'Cashier', 'userId': 'Staff member', 'hsnSac': 'HSN / SAC',
+  'cashierId': 'Cashier', 'userId': 'Staff member', 'hsnSac': 'HSN / SAC', 'share': 'Share of sales', 'lines': 'Lines sold',
   'cgst': 'CGST', 'sgst': 'SGST', 'igst': 'IGST', 'utgst': 'UTGST',
   // Stock age buckets of the valuation report.
   'under30': 'Under 30 days', 'days30to90': '30–90 days', 'over90': 'Over 90 days',
@@ -78,7 +82,7 @@ String reportLabel(String key) => _reportLabels[key] ?? humanize(key);
 
 /// The report picker's sections, in menu order (every name in [_reports]).
 const reportGroups = <(String, List<String>)>[
-  ('Sales', ['daily-sales', 'sales', 'returns', 'discounts', 'margin', 'fitment']),
+  ('Sales', ['daily-sales', 'staff-sales', 'category-sales', 'sales', 'returns', 'discounts', 'margin', 'fitment']),
   ('Payments & cash', ['tenders', 'shifts', 'cash-movements']),
   ('Tax', ['tax']),
   ('Stock', ['valuation', 'stock-by-bin', 'stock-movement', 'low-stock', 'fast-moving', 'slow-moving', 'aging']),
@@ -87,6 +91,8 @@ const reportGroups = <(String, List<String>)>[
 
 const _reportTitles = {
   'sales': 'Sales by bill',
+  'staff-sales': 'Sales by staff',
+  'category-sales': 'Sales by category',
   'returns': 'Returns & credit notes',
   'margin': 'Profit margin',
   'shifts': 'Shift closings',
@@ -200,7 +206,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   String columnLabel(String key) {
     if (name == 'tenders') return tenderLabels[key] ?? reportLabel(key);
-    if (name == 'fast-moving' || name == 'slow-moving') return movementLabels[key] ?? reportLabel(key);
+    if (_movementReports.contains(name)) return movementLabels[key] ?? reportLabel(key);
     return reportLabel(key);
   }
 
@@ -280,6 +286,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
     if (value is num) {
       if (_moneyKeys.contains(key)) return app.money(value);
+      if (key == 'share') return '$value%';
       if (key == 'taxRate') return '${value / 100}%';
       return '$value';
     }
@@ -307,7 +314,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         csv = reportCsv(rows, currency: '${snapshot['currency'] ?? app.settings['currency'] ?? 'INR'}',
             labels: salesKpiReports.contains(name)
                 ? salesKpiLabels
-                : (name == 'fast-moving' || name == 'slow-moving')
+                : _movementReports.contains(name)
                     ? movementLabels
                     : name == 'tenders'
                         ? tenderLabels
@@ -623,6 +630,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
             padding: const EdgeInsets.only(top: 10),
             child: Text('${report!['pendingConflicts']} offline sale conflict(s) await review and are excluded.'),
           ),
+        if (reportCharts[name] case final spec?) ...[
+          const SizedBox(height: 16),
+          ReportChart(
+            spec: spec,
+            rows: rows,
+            money: (v) => app.money(v),
+            label: (v) => spec.labelKey == 'userId' ? app.userName('$v') : cell(spec.labelKey, v),
+          ),
+        ],
         const SizedBox(height: 16),
         DataGrid(
           key: ValueKey('grid-$name'),

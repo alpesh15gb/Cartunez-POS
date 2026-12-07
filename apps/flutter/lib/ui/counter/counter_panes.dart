@@ -386,6 +386,9 @@ class CartTable extends StatelessWidget {
             fontWeight: FontWeight.w700, letterSpacing: 0.4, color: Theme.of(context).colorScheme.onSurfaceVariant);
         return LayoutBuilder(builder: (context, constraints) {
           final compact = constraints.maxWidth < 540;
+          // The full grid (discount and tax per line) when the pane has room.
+          final full = constraints.maxWidth >= 640;
+          final taxColumn = full && !app.noTax;
           return Column(children: [
             if (!compact) ...[
               Padding(
@@ -395,6 +398,8 @@ class CartTable extends StatelessWidget {
                   Expanded(child: Text('ITEM', style: head)),
                   SizedBox(width: 112, child: Text('QTY', textAlign: TextAlign.center, style: head)),
                   SizedBox(width: 78, child: Text('RATE', textAlign: TextAlign.right, style: head)),
+                  if (full) SizedBox(width: 70, child: Text('DISC', textAlign: TextAlign.right, style: head)),
+                  if (taxColumn) SizedBox(width: 70, child: Text('TAX', textAlign: TextAlign.right, style: head)),
                   SizedBox(width: 88, child: Text('AMOUNT', textAlign: TextAlign.right, style: head)),
                   const SizedBox(width: 32),
                 ]),
@@ -412,6 +417,8 @@ class CartTable extends StatelessWidget {
                   selected: counter?.selected == i,
                   padding: padding,
                   compact: compact,
+                  full: full,
+                  taxColumn: taxColumn,
                 ),
               ),
             ),
@@ -423,7 +430,10 @@ class CartTable extends StatelessWidget {
 }
 
 class _TableLine extends StatelessWidget {
-  const _TableLine({required this.index, required this.raw, required this.line, required this.selected, required this.padding, required this.compact});
+  const _TableLine({required this.index, required this.raw, required this.line, required this.selected, required this.padding, required this.compact,
+    this.full = false, this.taxColumn = false});
+  final bool full;
+  final bool taxColumn;
   final int index;
   final Json raw;
   final QuoteLine? line;
@@ -523,6 +533,12 @@ class _TableLine extends StatelessWidget {
             ),
             SizedBox(width: 112, child: Center(child: amounts)),
             SizedBox(width: 78, child: Text(app.money(line?.unitPrice ?? 0), textAlign: TextAlign.right, style: const TextStyle(fontFeatures: _figures))),
+            if (full)
+              SizedBox(width: 70, child: Text((line?.discount ?? 0) == 0 ? '—' : '−${app.money(line!.discount)}', textAlign: TextAlign.right,
+                  style: TextStyle(fontFeatures: _figures, color: (line?.discount ?? 0) == 0 ? scheme.onSurfaceVariant : Brand.danger))),
+            if (taxColumn)
+              SizedBox(width: 70, child: Text(app.money(line?.tax ?? 0), textAlign: TextAlign.right,
+                  style: TextStyle(fontFeatures: _figures, color: scheme.onSurfaceVariant))),
             SizedBox(width: 88, child: total),
             SizedBox(width: 32, child: remove),
           ]),

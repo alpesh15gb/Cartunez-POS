@@ -435,6 +435,17 @@ test("retail acceptance, permissions, idempotency, conflict reconciliation and i
     assert.equal(salesReport.totals.beforeDiscount, salesReport.totals.gross + salesReport.totals.discount);
     assert.ok(daily.rows.every((row: any) => row.beforeDiscount === row.gross + row.discount));
     assert.deepEqual(Object.keys(daily.totals).slice(0, 4), ["sales", "beforeDiscount", "discount", "gross"]);
+    // Sales by staff and by category split the same net billed, with shares adding up to ~100%.
+    for (const split of ["staff-sales", "category-sales"]) {
+      const result = await call("GET", "reports/" + split, undefined, tok);
+      assert.ok(result.rows.length > 0, split);
+      assert.equal(result.totals.revenue, result.rows.reduce((sum: number, row: any) => sum + row.revenue, 0));
+      assert.equal(result.totals.revenue, daily.rows.reduce((sum: number, row: any) => sum + row.gross, 0));
+      if (result.totals.revenue > 0)
+        assert.ok(Math.abs(result.rows.reduce((sum: number, row: any) => sum + row.share, 0) - 100) < 1, split);
+      assert.ok(result.rows.every((row: any, i: number) => i === 0 || result.rows[i - 1].revenue >= row.revenue));
+      assert.ok(result.rows.every((row: any) => split === "staff-sales" ? typeof row.userId === "string" : typeof row.category === "string"));
+    }
     const tender = await call("GET", "reports/tenders", undefined, tok);
     assert.equal(tender.rows.reduce((sum: number, row: any) => sum + row.net, 0), tender.totals.net);
     assert.equal(tender.totals.net, salesReport.totals.net);

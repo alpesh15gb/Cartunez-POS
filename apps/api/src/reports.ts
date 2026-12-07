@@ -71,7 +71,7 @@ export async function report(
     products.filter(productMatch).map((product) => product.id),
   );
   const lineMatches = (line: any) => !productFiltered || productIds.has(line.productId);
-  const needsSales = ["daily-sales", "sales", "returns", "discounts", "margin", "tenders", "tax", "cores", "fitment", "fast-moving", "slow-moving"].includes(name);
+  const needsSales = ["daily-sales", "staff-sales", "category-sales", "sales", "returns", "discounts", "margin", "tenders", "tax", "cores", "fitment", "fast-moving", "slow-moving"].includes(name);
   const invoices = needsSales ? await records(db, actor.organizationId, "invoice", actor.branchId) : [];
   const invoicesById = new Map(invoices.map((invoice) => [invoice.id, invoice]));
   const historicalMatch = (line: any) => !productFiltered || productMatch(line);
@@ -562,6 +562,29 @@ export async function report(
           total: item.total,
         })),
     );
+  else if (name === "staff-sales" || name === "category-sales") {
+    // Sales split by the staff member tagged on each line (else the cashier),
+    // or by part category, with each one's share of the period's sales.
+    const groups = new Map<string, { key: string; userId?: string; category?: string; lines: number; quantity: number; revenue: number; margin: number; share: number }>();
+    const keyOf = (line: any) => name === "staff-sales"
+      ? (line.staffId || line.cashierId || "")
+      : (String(byProduct.get(line.productId)?.category ?? "").trim() || "Uncategorised");
+    for (const line of flat) {
+      const key = keyOf(line);
+      const row = groups.get(key) ?? (name === "staff-sales"
+        ? { key, userId: key, lines: 0, quantity: 0, revenue: 0, margin: 0, share: 0 }
+        : { key, category: key, lines: 0, quantity: 0, revenue: 0, margin: 0, share: 0 });
+      groups.set(key, row);
+      row.lines++;
+      row.quantity += line.qty;
+      row.revenue += line.total;
+      row.margin += line.total - line.tax - ((line.cost ?? 0) + (line.coreCharge ?? 0)) * line.qty;
+    }
+    const all = [...groups.values()].reduce((n, row) => n + row.revenue, 0);
+    rows = [...groups.values()]
+      .map(({ key: _key, ...row }) => ({ ...row, share: all > 0 ? Math.round((row.revenue / all) * 1000) / 10 : 0 }))
+      .sort((a, b) => b.revenue - a.revenue);
+  }
   else fail("Unknown report.", 404);
   const sum = (key: string) =>
     rows.reduce((total, row) => total + (Number(row[key]) || 0), 0);
@@ -645,6 +668,8 @@ export async function report(
       refunded: sum("refunded"),
       outstanding: sum("charged") - sum("refunded"),
     };
+  else if (name === "staff-sales" || name === "category-sales")
+    totals = { lines: sum("lines"), quantity: sum("quantity"), revenue: sum("revenue"), margin: sum("margin") };
   else if (["fast-moving", "slow-moving"].includes(name))
     totals = { soldUnits: sum("soldUnits"), returnedUnits: sum("returnedUnits"), quantity: sum("quantity"), revenue: sum("revenue") };
   else if (name === "fitment")

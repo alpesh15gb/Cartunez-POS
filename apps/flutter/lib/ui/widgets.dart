@@ -664,3 +664,51 @@ Future<bool> confirm(BuildContext context, String title, String message, {String
 
 List<(String, String)> optionsOf(List<Json> rows, [String Function(Json)? label]) =>
     [for (final r in rows) ('${r['id']}', label?.call(r) ?? '${r['name'] ?? r['number'] ?? r['id']}')];
+
+/// A coloured figure card (shift summary, home): an icon chip, a label and a
+/// big number, with an optional note underneath.
+class KpiTile extends StatelessWidget {
+  const KpiTile({super.key, required this.label, required this.value, required this.icon, required this.color, this.note, this.width = 190});
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+  final String? note;
+  final double? width;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: width,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(8)),
+                child: Icon(icon, size: 16, color: color),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: scheme.onSurfaceVariant)),
+              ),
+            ]),
+            const SizedBox(height: 10),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.5,
+                  fontFeatures: [FontFeature.tabularFigures()])),
+            ),
+            if (note != null) Text(note!, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+          ]),
+        ),
+      ),
+    );
+  }
+}

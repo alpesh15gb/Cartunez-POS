@@ -21,6 +21,7 @@ import 'purchasing/reorder.dart'; // WS-E
 import 'screens/billing.dart';
 import 'screens/bills.dart';
 import 'screens/dashboard.dart';
+import 'screens/home.dart';
 import 'screens/inventory.dart';
 import 'screens/opening_stock.dart';
 import 'screens/online.dart';
@@ -145,6 +146,11 @@ DetailOpener _openLedger(String kind) => (context, id) {
     };
 
 final workspaces = <Workspace>[
+  // The launcher: session card, quick actions and one tile per section.
+  Workspace('/home', 'Home', 'Home', Icons.home_outlined, [
+    TabDef('home', 'Home', _everyone, 'Choose where you want to work.', (_, _) => const HomeScreen(),
+        path: '/home', search: false),
+  ]),
   Workspace('/counter', 'Counter', 'Counter', Icons.point_of_sale_outlined, [
     TabDef('billing', 'Counter', _sellers, 'Scan or pick parts, then take payment.', (_, _) => const BillingScreen(),
         path: '/counter'),
@@ -296,6 +302,8 @@ List<Workspace> visibleWorkspaces(AppState app) => [for (final ws in workspaces)
 String homePath(AppState app) {
   if (app.role == 'inventory') return '/catalog/parts';
   for (final ws in workspaces) {
+    // Staff land where they work (the counter); Home is one tap away.
+    if (ws.root == '/home') continue;
     final tabs = ws.visibleTabs(app);
     if (tabs.isNotEmpty) return tabs.first.path;
   }
@@ -550,6 +558,7 @@ class _ShellState extends State<Shell> {
             active: onManagerDashboard ? null : active,
             onOpen: (ws) => _openWorkspace(ws, app),
             onDashboard: app.isManager ? () => _go('/dashboard') : null,
+            onHome: () => _go('/home'),
             dashboardSelected: onManagerDashboard,
             onSettings: () => _go('/settings'),
             settingsSelected: active?.root == '/settings',
@@ -664,7 +673,8 @@ class _PhoneNav extends StatelessWidget {
 
 class _Rail extends StatelessWidget {
   const _Rail({required this.workspaces, required this.active, required this.onOpen, required this.onDashboard,
-    required this.dashboardSelected, required this.onSettings, required this.settingsSelected});
+    required this.dashboardSelected, required this.onSettings, required this.settingsSelected, required this.onHome});
+  final VoidCallback onHome;
   final List<Workspace> workspaces;
   final Workspace? active;
   final void Function(Workspace) onOpen;
@@ -698,8 +708,15 @@ class _Rail extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(0, 16, 0, 14),
             child: Tooltip(
-              message: '${app.business['tradingName'] ?? app.business['legalName'] ?? 'Cartunez POS'}',
-              child: const Center(child: BrandMark(size: 42)),
+              message: '${app.business['tradingName'] ?? app.business['legalName'] ?? 'Cartunez POS'} · Home',
+              child: Center(
+                child: InkWell(
+                  key: const ValueKey('rail-home'),
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: onHome,
+                  child: const BrandMark(size: 42),
+                ),
+              ),
             ),
           ),
           Expanded(
@@ -740,12 +757,14 @@ class _Rail extends StatelessWidget {
 }
 
 const _filled = {
+  '/home': Icons.home,
   '/counter': Icons.point_of_sale,
   '/orders': Icons.receipt_long,
   '/catalog': Icons.inventory_2,
   '/purchasing': Icons.local_shipping,
   '/people': Icons.people,
   '/shift': Icons.insights,
+  '/settings': Icons.settings,
 };
 
 class _RailItem extends StatelessWidget {
@@ -864,7 +883,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
     if (widget.arg != null && _opening == null) _maybeOpenDetail();
     final tab = widget.tab;
     final body = tab.build(context, tab.takesArg ? widget.arg : null);
-    if (tab.id == 'billing') return body;
+    if (tab.id == 'billing' || tab.id == 'home') return body;
     final ws = workspaceOf(tab);
     final managerDashboard = tab.id == 'dashboard' && app.isManager;
     final tabs = [
@@ -910,9 +929,9 @@ class _WorkspacePageState extends State<WorkspacePage> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Container(
-                width: 36, height: 36,
-                decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: BorderRadius.circular(10)),
-                child: Icon(ws.icon, size: 20, color: scheme.primary),
+                width: 40, height: 40,
+                decoration: BoxDecoration(color: Brand.module(ws.root), borderRadius: BorderRadius.circular(11)),
+                child: Icon(_filled[ws.root] ?? ws.icon, size: 21, color: Colors.white),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1089,6 +1108,7 @@ class _TopBar extends StatelessWidget {
             onPressed: () => prefs.setAppearance(prefs.appearance.next),
             icon: Icon(prefs.appearance.icon),
           ),
+        if (layout == DeviceLayout.desktop) const _UserChip(),
         // WS-D: switch user / lock the counter.
         IconButton(
           tooltip: 'Switch user (Ctrl+L)',
@@ -1109,6 +1129,44 @@ class _TopBar extends StatelessWidget {
             ),
           ),
         ],
+      ]),
+    );
+  }
+}
+
+/// Shop, branch and the signed-in person, at the right of the desktop top bar.
+class _UserChip extends StatelessWidget {
+  const _UserChip();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final scheme = Theme.of(context).colorScheme;
+    final user = '${app.session?.user['name'] ?? ''}'.trim();
+    final initials = user.isEmpty ? '?' : user.split(RegExp(r'\s+')).take(2).map((w) => w[0].toUpperCase()).join();
+    final shop = '${app.business['tradingName'] ?? app.business['legalName'] ?? 'Cartunez POS'}';
+    final branch = '${app.snapshot['branch']?['name'] ?? ''}';
+    return Container(
+      key: const ValueKey('top-user-chip'),
+      margin: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
+      decoration: BoxDecoration(color: scheme.surfaceContainer, borderRadius: BorderRadius.circular(99), border: Border.all(color: scheme.outlineVariant)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        CircleAvatar(
+          radius: 15,
+          backgroundColor: scheme.primary,
+          child: Text(initials, style: TextStyle(color: scheme.onPrimary, fontSize: 11.5, fontWeight: FontWeight.w800)),
+        ),
+        const SizedBox(width: 8),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 200),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(user.isEmpty ? titleCase(app.role) : '$user · ${titleCase(app.role)}',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+            Text(branch.isEmpty ? shop : '$shop · $branch',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)),
+          ]),
+        ),
       ]),
     );
   }
