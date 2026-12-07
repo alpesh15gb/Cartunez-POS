@@ -158,7 +158,10 @@ class CommandCenterState extends State<CommandCenter> with WidgetsBindingObserve
     final marginPct = n(today['net']) > 0 ? ' (${(n(today['margin']) * 100 / n(today['net'])).toStringAsFixed(1)}%)' : '';
     final averageBill = n(today['sales']) > 0 ? n(today['gross']) / n(today['sales']) : null;
     final lastWeek = d['lastWeek'] is Map ? part('lastWeek') : null;
-    final comparison = lastWeek == null ? null : salesComparison(n(today['net']), n(lastWeek['net']));
+    // Nothing to compare when neither day has any sales yet.
+    final comparison = lastWeek == null || (n(today['sales']) == 0 && n(lastWeek['sales']) == 0)
+        ? null
+        : salesComparison(n(today['net']), n(lastWeek['net']));
 
     final tiles = <_Tile>[
       _Tile(

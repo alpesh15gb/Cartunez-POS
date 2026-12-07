@@ -70,6 +70,8 @@ const _reportLabels = {
   ...salesKpiLabels,
   'cashierId': 'Cashier', 'userId': 'Staff member', 'hsnSac': 'HSN / SAC',
   'cgst': 'CGST', 'sgst': 'SGST', 'igst': 'IGST', 'utgst': 'UTGST',
+  // Stock age buckets of the valuation report.
+  'under30': 'Under 30 days', 'days30to90': '30–90 days', 'over90': 'Over 90 days',
 };
 
 String reportLabel(String key) => _reportLabels[key] ?? humanize(key);
