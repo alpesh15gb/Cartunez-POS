@@ -106,7 +106,7 @@ class Workspace {
   final IconData icon;
   final List<TabDef> tabs;
 
-  String labelFor(AppState app) => root == '/shift' && !app.canSell ? 'Reports & settings' : label;
+  String labelFor(AppState app) => root == '/shift' && !app.canSell ? 'Reports' : label;
 
   List<TabDef> visibleTabs(AppState app) => [for (final t in tabs) if (t.visibleTo(app)) t];
 }
@@ -230,7 +230,7 @@ final workspaces = <Workspace>[
         (_, id) => VehiclesScreen(id: id),
         path: '/people/vehicles', takesArg: true),
   ]),
-  Workspace('/shift', 'Shift, reports & settings', 'Shift', Icons.insights_outlined, [
+  Workspace('/shift', 'Shift & reports', 'Shift', Icons.insights_outlined, [
     TabDef('shifts', 'Shifts', _sellers, 'Open and close the cash drawer.', (_, _) => const ShiftsScreen(), path: '/shift'),
     TabDef('tender', 'Tender check', _managers, 'Compare card and UPI takings with your statement.',
         (_, _) => const TenderComparisonPage(),
@@ -239,7 +239,11 @@ final workspaces = <Workspace>[
     TabDef('reports', 'Reports', _stock, 'Sales, stock and tax reports with CSV export.',
         (context, name) => ReportsScreen(initial: name, onNameChanged: (next) => context.go('/reports/$next')),
         path: '/reports', argIsRecord: false, search: false, takesArg: true),
-    TabDef('settings', 'Settings', _everyone, 'Business details, branches, labels and this counter.',
+  ]),
+  // Settings is its own section (the rail shows it at the bottom), not a tab
+  // of Shift & reports, so it has one place and one heading.
+  Workspace('/settings', 'Settings', 'Settings', Icons.settings_outlined, [
+    TabDef('settings', 'Business & counter', _everyone, 'Business details, branches, labels and this counter.',
         (_, _) => const SettingsScreen(),
         path: '/settings', search: false),
     TabDef('sync', 'Sync & audit', _sellers, 'Sales waiting to send and the audit trail.', (_, _) => const SyncScreen(),
@@ -488,6 +492,9 @@ class _ShellState extends State<Shell> {
 
   void _openWorkspace(Workspace ws, AppState app) {
     final tabs = ws.visibleTabs(app);
+    // The button reads "Reports" for managers ([navLabel]), so it opens Reports.
+    final reports = tabs.where((t) => t.id == 'reports').firstOrNull;
+    if (navLabel(ws, app) == 'Reports' && reports != null) return _go(reports.path);
     if (tabs.isNotEmpty) _go(tabs.first.path);
   }
 
@@ -545,7 +552,7 @@ class _ShellState extends State<Shell> {
             onDashboard: app.isManager ? () => _go('/dashboard') : null,
             dashboardSelected: onManagerDashboard,
             onSettings: () => _go('/settings'),
-            settingsSelected: tab?.id == 'settings',
+            settingsSelected: active?.root == '/settings',
           ),
           Expanded(
             child: Column(children: [
@@ -563,8 +570,10 @@ class _ShellState extends State<Shell> {
     final entries = <(IconData, String, String)>[
       for (final ws in visible)
         if (!_phoneRoots.contains(ws.root)) (ws.icon, ws.label, ws.visibleTabs(app).first.path),
-      for (final id in const ['import', 'labels', 'counts', 'reports', 'dashboard', 'settings', 'sync'])
-        if (tabById(id)!.visibleTo(app)) (_moreIcons[id]!, tabById(id)!.label, tabById(id)!.path),
+      // Settings comes from its workspace above; Sync & audit stays one tap away.
+      for (final id in const ['import', 'labels', 'counts', 'reports', 'dashboard', 'sync'])
+        // Not twice: no Reports entry when the bottom bar already says Reports.
+        if (tabById(id)!.visibleTo(app) && !(id == 'reports' && visible.any((ws) => ws.root == '/shift' && navLabel(ws, app) == 'Reports'))) (_moreIcons[id]!, tabById(id)!.label, tabById(id)!.path),
     ];
     showModalBottomSheet<void>(
       context: context,
@@ -599,6 +608,12 @@ class _ShellState extends State<Shell> {
     );
   }
 }
+
+/// One-word label for the rail and the phone bar. Shift & reports reads
+/// "Reports" for owners and managers, who mostly come for figures, and
+/// "Shift" for cashiers, who come to open and close the drawer.
+String navLabel(Workspace ws, AppState app) =>
+    ws.root == '/shift' ? (app.isManager || !app.canSell ? 'Reports' : 'Shift') : ws.short;
 
 /// Workspaces on the phone bottom bar; the rest live under More.
 const _phoneRoots = ['/counter', '/orders', '/catalog', '/shift'];
@@ -638,7 +653,7 @@ class _PhoneNav extends StatelessWidget {
         for (final ws in primary)
           NavigationDestination(
             icon: Icon(ws.root == '/catalog' ? Icons.qr_code_scanner : ws.icon),
-            label: ws.short,
+            label: navLabel(ws, context.app),
             tooltip: ws.root == '/catalog' ? 'Stock (tap again to scan)' : ws.label,
           ),
         const NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
@@ -658,18 +673,15 @@ class _Rail extends StatelessWidget {
   final VoidCallback onSettings;
   final bool settingsSelected;
 
-  static String _short(Workspace ws, AppState app) => switch (ws.root) {
-        '/shift' => app.canSell ? 'Shift & reports' : 'Reports',
-        '/purchasing' => 'Purchasing',
-        _ => ws.short,
-      };
+  static String _short(Workspace ws, AppState app) => navLabel(ws, app);
 
   @override
   Widget build(BuildContext context) {
     final app = context.app;
     final attention = app.pending.isNotEmpty || app.list('conflicts').any((c) => c['status'] == 'pending');
     final destinations = <(String, String, IconData, IconData, bool, bool, VoidCallback)>[
-      for (final ws in workspaces) ...[
+      // Settings has its own place at the bottom of the rail.
+      for (final ws in workspaces.where((ws) => ws.root != '/settings')) ...[
         (_short(ws, app), ws.labelFor(app), ws.icon, _filled[ws.root] ?? ws.icon, ws == active && !settingsSelected,
             ws.root == '/shift' && attention, () => onOpen(ws)),
         if (ws.root == '/counter' && onDashboard != null)

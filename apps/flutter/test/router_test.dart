@@ -57,7 +57,7 @@ void main() {
         expect(pathForId(tab.id), tab.path);
       }
     }
-    expect(workspaces.length, 6);
+    expect(workspaces.length, 7); // Settings is its own section.
     expect(matchPath('/orders/invoices/INV-7')?.arg, 'INV-7');
     expect(matchPath('/reports/tax')?.tab.id, 'reports');
     expect(matchPath('/shift/tender')?.tab.id, 'tender');
@@ -154,7 +154,7 @@ void main() {
     expect(find.byType(InvoicesScreen), findsOneWidget);
     final bar = find.byType(NavigationBar);
     expect(bar, findsOneWidget);
-    for (final label in ['Counter', 'Orders', 'Stock', 'Shift', 'More']) {
+    for (final label in ['Counter', 'Orders', 'Stock', 'Reports', 'More']) {
       expect(find.descendant(of: bar, matching: find.text(label)), findsOneWidget, reason: label);
     }
     await tester.tap(find.descendant(of: bar, matching: find.text('More')));

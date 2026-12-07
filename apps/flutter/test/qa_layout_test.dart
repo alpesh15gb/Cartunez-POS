@@ -228,8 +228,8 @@ void main() {
       await _open(tester, app, '/reports', const Size(1280, 900));
       expect(app.calls.where((c) => c.startsWith('/reports/valuation')), hasLength(1));
       expect(app.calls.where((c) => c.startsWith('/reports/daily-sales')), isEmpty);
-      expect(find.text('Reports & settings'), findsWidgets);
-      expect(find.text('Shift, reports & settings'), findsNothing);
+      expect(find.text('Reports'), findsWidgets);
+      expect(find.text('Shift & reports'), findsNothing);
       expect(find.text('Stock valuation report'), findsOneWidget);
       expect(find.text('null'), findsNothing);
     });
