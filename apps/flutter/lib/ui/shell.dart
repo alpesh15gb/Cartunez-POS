@@ -797,9 +797,12 @@ class _RailItem extends StatelessWidget {
                   left: 0, top: 14, bottom: 14,
                   child: Container(width: 3, decoration: const BoxDecoration(color: Brand.cyan, borderRadius: BorderRadius.horizontal(right: Radius.circular(3)))),
                 ),
+              // Full width so every icon and label sits on the rail's centre line,
+              // not hugging the left edge at its own text width.
               Padding(
                 padding: const EdgeInsets.fromLTRB(3, 10, 3, 9),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
+                  const SizedBox(width: double.infinity),
                   Badge(
                     isLabelVisible: badge,
                     backgroundColor: const Color(0xFFF0A43A),

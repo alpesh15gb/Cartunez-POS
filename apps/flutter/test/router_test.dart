@@ -200,6 +200,18 @@ void main() {
     expect(_location(tester), "/home");
   });
 
+  testWidgets("rail icons and labels sit on one centre line", (tester) async {
+    await _open(tester, _signedIn("owner"), "/home", const Size(1400, 900));
+    final centre = tester.getCenter(find.byKey(const ValueKey("rail-home"))).dx;
+    for (final label in ["Home", "Counter", "Dashboard", "Purchasing", "Settings"]) {
+      final text = find.descendant(of: find.byType(Tooltip), matching: find.text(label)).first;
+      expect(tester.getCenter(text).dx, closeTo(centre, 1), reason: label);
+    }
+    for (final icon in [Icons.home, Icons.point_of_sale_outlined, Icons.settings_outlined]) {
+      expect(tester.getCenter(find.byIcon(icon).first).dx, closeTo(centre, 1), reason: '$icon');
+    }
+  });
+
   testWidgets("staff still land on their work, not the launcher", (tester) async {
     await _open(tester, _signedIn("cashier"), "/", const Size(1400, 900));
     expect(_location(tester), "/counter");
