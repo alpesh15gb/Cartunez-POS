@@ -112,7 +112,7 @@ class CartState extends ChangeNotifier {
     final cashier = _app.session;
     _parking = true;
     try {
-      final hold = await _app.mutate('/holds', {...meta, 'id': draft['holdId'], 'cart': draft}, 'Sale parked. Its stock is reserved.');
+      final hold = await _app.mutate('/holds', {...meta, 'id': draft['holdId'], 'cart': draft}, 'Bill held. Its stock is reserved.');
       if (!identical(cashier, _app.session)) return;
       if (identical(draft, cart)) {
         clearCart();

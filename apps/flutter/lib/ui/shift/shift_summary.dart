@@ -173,7 +173,7 @@ class ShiftSummaryDialog extends StatelessWidget {
                         Text(l.value!,
                             style: TextStyle(
                               fontWeight: l.strong ? FontWeight.w800 : FontWeight.w500,
-                              color: l.label == 'Difference' ? (variance == 0 ? Brand.teal : Brand.danger) : null,
+                              color: l.label == 'Difference' ? (variance == 0 ? Brand.pay : Brand.danger) : null,
                             )),
                       ]),
                     ),

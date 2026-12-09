@@ -477,20 +477,25 @@ class CheckoutDialogState extends State<CheckoutDialog> {
               ),
             ],
             const SizedBox(height: 16),
-            if (allocationError == null && due != 0) AnimatedContainer(
+            // Always present (neutral "No change" when exact) so the dialog keeps
+            // its height and Complete sale does not jump under the cashier's tap.
+            if (allocationError == null) AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: due > 0 ? Brand.dangerTint : Brand.tealTint,
+                color: due > 0 ? Brand.dangerTint : due < 0 ? Brand.tealTint : Theme.of(context).colorScheme.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(children: [
                 Expanded(
-                  child: Text(due > 0 ? 'Still due' : 'Change to give',
-                      style: TextStyle(fontWeight: FontWeight.w700, color: due > 0 ? Brand.danger : Brand.teal)),
+                  child: Text(due > 0 ? 'Still due' : due < 0 ? 'Change to give' : 'No change',
+                      style: TextStyle(fontWeight: FontWeight.w700,
+                          color: due > 0 ? Brand.danger : due < 0 ? Brand.teal : Theme.of(context).colorScheme.onSurfaceVariant)),
                 ),
                 Text(app.money(due > 0 ? due : -due),
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: due > 0 ? Brand.danger : Brand.teal, fontFeatures: const [FontFeature.tabularFigures()])),
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800,
+                        color: due > 0 ? Brand.danger : due < 0 ? Brand.teal : Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()])),
               ]),
             ),
             if (statusError != null)
@@ -503,6 +508,9 @@ class CheckoutDialogState extends State<CheckoutDialog> {
         actions: [
           TextButton(onPressed: busy ? null : () => Navigator.pop(context), child: const Text('Cancel')),
           FilledButton.icon(
+            // Green like every other "take payment" action; a pending
+            // (unconfirmed card / UPI) save keeps the neutral primary colour.
+            style: nonCash && !confirmed ? null : FilledButton.styleFrom(backgroundColor: Brand.pay, foregroundColor: Colors.white),
             onPressed: busy || !app.online || !canPay ? null : _complete,
             icon: busy
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))

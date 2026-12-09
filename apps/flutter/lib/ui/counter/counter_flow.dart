@@ -109,7 +109,7 @@ class SaleDoneDialog extends StatelessWidget {
         const SingleActivator(LogicalKeyboardKey.keyW): () => shareReceiptWhatsApp(app, invoice),
       },
       child: AlertDialog(
-        icon: const Icon(Icons.check_circle, size: 40),
+        icon: const Icon(Icons.check_circle, size: 44, color: Brand.pay),
         // The invoice number on its own line, never broken at a hyphen.
         title: Column(mainAxisSize: MainAxisSize.min, children: [
           const Text('Sale complete'),

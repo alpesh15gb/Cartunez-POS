@@ -67,7 +67,7 @@ class FitmentBar extends StatelessWidget {
                 text: 'Bills need your business name and address.',
                 action: TextButton(
                   onPressed: () => shell.open('settings'),
-                  child: const Text('Add business name & address in Settings before billing'),
+                  child: const Text('Add details'),
                 ),
               ),
             Row(children: [

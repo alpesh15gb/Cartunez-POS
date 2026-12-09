@@ -7,6 +7,7 @@ import '../../state/app_state.dart';
 import '../shell.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'counter_panes.dart' show counterParts;
 
 // ---------------- actions ----------------
 
@@ -184,9 +185,21 @@ void handleScan(BuildContext context, ShellController shell, String raw) {
     final all = app.findByCode(code);
     final stopped = all.where((p) => p['salesStopped'] == true).firstOrNull;
     final websiteOnly = all.where(isOnlineOnly).firstOrNull;
+    // No exact barcode / SKU: fall back to the same name search the list shows,
+    // so Enter after typing "fluid" adds the one part on screen instead of
+    // claiming nothing matches while it is listed right below.
+    final typed = websiteOnly == null && stopped == null && bin == null ? counterParts(app, code, 'All parts') : const <Json>[];
+    if (typed.length == 1) {
+      shell.search.clear();
+      HapticFeedback.selectionClick();
+      addPart(context, typed.first, quick: true);
+      return;
+    }
     app.toast(websiteOnly != null && stopped == null ? onlineOnlyMessage(websiteOnly)
         : stopped != null ? 'Sales are stopped for ${stopped['sku']}.'
-        : bin != null ? '${app.binName(bin)} is a bin label. Scan the part barcode.' : 'No part matches "$code".');
+        : bin != null ? '${app.binName(bin)} is a bin label. Scan the part barcode.'
+        : typed.isNotEmpty ? 'No barcode matches "$code". Tap one of the ${typed.length} parts listed.'
+        : 'No part matches "$code".');
     return;
   }
   if (matches.length > 1) {

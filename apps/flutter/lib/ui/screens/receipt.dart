@@ -87,7 +87,7 @@ class ReceiptView {
         if ((doc['advanceApplied'] ?? 0) != 0) ('From advance', money(doc['advanceApplied'] as num?)),
         for (final t in doc['tenders'] as List? ?? [])
           ('Paid · ${t['type']}${'${t['reference'] ?? ''}'.isNotEmpty ? ' · ${t['reference']}' : ''}', money(t['amount'] as num)),
-        if (doc['change'] != null) ('Change', money(doc['change'] as num)),
+        if ((doc['change'] as num? ?? 0) != 0) ('Change', money(doc['change'] as num)),
       ];
 
   List<String> get header => [

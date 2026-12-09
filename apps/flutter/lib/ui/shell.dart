@@ -700,13 +700,16 @@ class _Rail extends StatelessWidget {
     ];
     final user = '${app.session?.user['name'] ?? ''}'.trim();
     final initials = user.isEmpty ? '?' : user.split(RegExp(r'\s+')).take(2).map((w) => w[0].toUpperCase()).join();
+    // Short windows (a 1366x768 laptop browser is ~650 px tall) tighten the rail
+    // so every destination stays visible instead of scrolling out of sight.
+    final dense = MediaQuery.sizeOf(context).height < 780;
     return Container(
       width: DeviceLayout.of(context) == DeviceLayout.desktop ? 92 : 80,
       color: Brand.sidebar,
       child: SafeArea(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(0, 16, 0, 14),
+            padding: EdgeInsets.fromLTRB(0, dense ? 10 : 16, 0, dense ? 8 : 14),
             child: Tooltip(
               message: '${app.business['tradingName'] ?? app.business['legalName'] ?? 'Cartunez POS'} · Home',
               child: Center(
@@ -722,17 +725,17 @@ class _Rail extends StatelessWidget {
           Expanded(
             child: ListView(padding: const EdgeInsets.symmetric(horizontal: 6), children: [
               for (final (label, full, icon, filled, selected, showBadge, open) in destinations)
-                _RailItem(label: label, tooltip: full, icon: selected ? filled : icon, selected: selected, badge: showBadge, onTap: open),
+                _RailItem(label: label, tooltip: full, icon: selected ? filled : icon, selected: selected, badge: showBadge, onTap: open, dense: dense),
             ]),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
             child: _RailItem(label: 'Settings', tooltip: 'Settings', icon: settingsSelected ? Icons.settings : Icons.settings_outlined,
-                selected: settingsSelected, badge: false, onTap: onSettings),
+                selected: settingsSelected, badge: false, onTap: onSettings, dense: dense),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: dense ? 2 : 6),
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 14),
+            padding: EdgeInsets.fromLTRB(8, dense ? 4 : 6, 8, dense ? 8 : 14),
             child: Tooltip(
               message: '${app.snapshot['branch']?['name'] ?? app.session?.branchId ?? ''}\n$user · ${titleCase(app.role)}',
               child: Column(children: [
@@ -768,7 +771,8 @@ const _filled = {
 };
 
 class _RailItem extends StatelessWidget {
-  const _RailItem({required this.label, required this.tooltip, required this.icon, required this.selected, required this.badge, required this.onTap});
+  const _RailItem({required this.label, required this.tooltip, required this.icon, required this.selected, required this.badge, required this.onTap, this.dense = false});
+  final bool dense;
   final String label;
   final String tooltip;
   final IconData icon;
@@ -780,7 +784,7 @@ class _RailItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = selected ? Colors.white : Brand.sidebarText;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: EdgeInsets.symmetric(vertical: dense ? 1 : 3),
       child: Tooltip(
         message: tooltip == label ? '' : tooltip,
         waitDuration: const Duration(milliseconds: 400),
@@ -794,22 +798,22 @@ class _RailItem extends StatelessWidget {
             child: Stack(children: [
               if (selected)
                 Positioned(
-                  left: 0, top: 14, bottom: 14,
+                  left: 0, top: dense ? 10 : 14, bottom: dense ? 10 : 14,
                   child: Container(width: 3, decoration: const BoxDecoration(color: Brand.cyan, borderRadius: BorderRadius.horizontal(right: Radius.circular(3)))),
                 ),
               // Full width so every icon and label sits on the rail's centre line,
               // not hugging the left edge at its own text width.
               Padding(
-                padding: const EdgeInsets.fromLTRB(3, 10, 3, 9),
+                padding: EdgeInsets.fromLTRB(3, dense ? 6 : 10, 3, dense ? 5 : 9),
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
                   const SizedBox(width: double.infinity),
                   Badge(
                     isLabelVisible: badge,
                     backgroundColor: const Color(0xFFF0A43A),
                     smallSize: 8,
-                    child: Icon(icon, size: 23, color: selected ? Brand.cyan : Brand.sidebarText),
+                    child: Icon(icon, size: dense ? 21 : 23, color: selected ? Brand.cyan : Brand.sidebarText),
                   ),
-                  const SizedBox(height: 5),
+                  SizedBox(height: dense ? 3 : 5),
                   Builder(builder: (context) {
                     final text = Text(label,
                         textAlign: TextAlign.center,

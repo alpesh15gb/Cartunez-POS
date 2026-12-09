@@ -110,7 +110,8 @@ class SettingsScreen extends StatelessWidget {
       LayoutBuilder(builder: (context, c) {
         final columns = settingsColumns(c.maxWidth, cards.length);
         if (columns == 1) {
-          return Column(children: [for (final card in cards) Padding(padding: const EdgeInsets.only(bottom: 14), child: card)]);
+          // Stretch: every card spans the column, not just its own content width.
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final card in cards) Padding(padding: const EdgeInsets.only(bottom: 14), child: card)]);
         }
         return Column(children: [
           for (var start = 0; start < cards.length; start += columns)

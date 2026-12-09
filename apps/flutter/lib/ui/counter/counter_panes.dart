@@ -570,6 +570,9 @@ class PaymentDock extends StatelessWidget {
         final can = hasSale && blocker == null && app.canSell;
         final scheme = Theme.of(context).colorScheme;
         final shell = shellOf(context);
+        // Short windows (laptop browsers, landscape tablets) fold subtotal and
+        // tax into the total and tighten the buttons so cart lines stay visible.
+        final compact = MediaQuery.sizeOf(context).height < 760;
         Future<void> run(Future<void> Function() action) async {
           final before = app.cart['transactionId'];
           await action();
@@ -597,7 +600,7 @@ class PaymentDock extends StatelessWidget {
                       ]);
                 final button = FilledButton(
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 54),
+                    minimumSize: Size(0, compact ? 48 : 54),
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     backgroundColor: Brand.pay,
                     foregroundColor: Colors.white,
@@ -613,7 +616,7 @@ class PaymentDock extends StatelessWidget {
               final fg = color ?? scheme.onSurface;
               return OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 54),
+                  minimumSize: Size(0, compact ? 48 : 54),
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                   backgroundColor: tint ?? scheme.surfaceContainer,
                   foregroundColor: fg,
@@ -639,9 +642,13 @@ class PaymentDock extends StatelessWidget {
                 Text(value, style: small?.copyWith(color: scheme.onSurface, fontWeight: FontWeight.w600)),
               ]),
             );
+        final taxName = '${app.settings['taxDisplayName'] ?? 'Tax'}';
         final totalLabel = exchange
             ? (netTotal >= 0 ? 'Customer pays' : 'Refund due')
-            : '${app.cartState.units} ${app.cartState.units == 1 ? 'item' : 'items'}';
+            : [
+                '${app.cartState.units} ${app.cartState.units == 1 ? 'item' : 'items'}',
+                if (compact && !app.noTax) '$taxName ${app.money(bill?.tax ?? 0)}',
+              ].join(' · ');
 
         return Container(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -651,8 +658,8 @@ class PaymentDock extends StatelessWidget {
             boxShadow: const [BoxShadow(color: Color(0x0F000000), blurRadius: 12, offset: Offset(0, -4))],
           ),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            summary('Subtotal', app.money(bill?.subtotal ?? 0)),
-            if (!app.noTax) summary('${app.settings['taxDisplayName'] ?? 'Tax'}', app.money(bill?.tax ?? 0)),
+            if (!compact) summary('Subtotal', app.money(bill?.subtotal ?? 0)),
+            if (!compact && !app.noTax) summary(taxName, app.money(bill?.tax ?? 0)),
             if ((bill?.core ?? 0) != 0) summary('Core', app.money(bill!.core)),
             if ((bill?.rounding ?? 0) != 0) summary('Rounding', app.money(bill!.rounding)),
             if (exchange) summary('Exchange', '−${app.money(exCredit)}'),
@@ -716,7 +723,7 @@ class PaymentDock extends StatelessWidget {
               ],
               Expanded(child: pay('Split', 'F10', Icons.call_split, () => startCheckout(context, split: true))),
             ]),
-            const SizedBox(height: 10),
+            SizedBox(height: compact ? 8 : 10),
             // Secondary bill actions, then the one primary action full-width at
             // the bottom where the thumb rests and the eye lands last.
             Row(children: [
@@ -748,7 +755,7 @@ class PaymentDock extends StatelessWidget {
             ]),
             const SizedBox(height: 8),
             SizedBox(
-              height: 60,
+              height: compact ? 52 : 60,
               child: pay('Pay & print', payPrintShortcut, Icons.print_outlined, () => startCheckout(context, print: true), primary: true),
             ),
           ]),
@@ -953,7 +960,8 @@ Future<void> openPhoneCart(BuildContext context) {
 
       return scoped(DraggableScrollableSheet(
         expand: false,
-        initialChildSize: 0.85,
+        // Short screens open the sheet nearly full height so lines stay visible.
+        initialChildSize: MediaQuery.sizeOf(context).height < 760 ? 0.95 : 0.85,
         minChildSize: 0.4,
         maxChildSize: 0.95,
         builder: (context, scroll) => Material(
