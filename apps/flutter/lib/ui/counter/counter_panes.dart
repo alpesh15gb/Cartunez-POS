@@ -716,32 +716,41 @@ class PaymentDock extends StatelessWidget {
               ],
               Expanded(child: pay('Split', 'F10', Icons.call_split, () => startCheckout(context, split: true))),
             ]),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
+            // Secondary bill actions, then the one primary action full-width at
+            // the bottom where the thumb rests and the eye lands last.
             Row(children: [
-              Tooltip(
-                message: exchange ? 'Complete or remove the exchange instead of holding' : 'Hold this bill',
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 54), padding: const EdgeInsets.symmetric(horizontal: 12)),
-                  onPressed: lines.isEmpty || exchange || !app.online ? null : () => run(() => parkWithPrompt(context)),
-                  child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.pause, size: 18), SizedBox(width: 4), Text('Hold'), KeyCap('F4')]),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Badge(
-                isLabelVisible: counterHolds(app).isNotEmpty,
-                label: Text('${counterHolds(app).length}'),
+              Expanded(
                 child: Tooltip(
-                  message: 'Recall a held bill',
+                  message: exchange ? 'Complete or remove the exchange instead of holding' : 'Hold this bill',
                   child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 54), padding: const EdgeInsets.symmetric(horizontal: 12)),
-                    onPressed: shell == null ? null : () => showParked(context, shell),
-                    child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.history, size: 18), SizedBox(width: 4), Text('Recall'), KeyCap('F5')]),
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 10)),
+                    onPressed: lines.isEmpty || exchange || !app.online ? null : () => run(() => parkWithPrompt(context)),
+                    child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.pause, size: 18), SizedBox(width: 6), Text('Hold'), SizedBox(width: 6), KeyCap('F4')]),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
-              Expanded(child: pay('Pay & print', payPrintShortcut, Icons.print_outlined, () => startCheckout(context, print: true), primary: true)),
+              Expanded(
+                child: Badge(
+                  isLabelVisible: counterHolds(app).isNotEmpty,
+                  label: Text('${counterHolds(app).length}'),
+                  child: Tooltip(
+                    message: 'Recall a held bill',
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 10)),
+                      onPressed: shell == null ? null : () => showParked(context, shell),
+                      child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.history, size: 18), SizedBox(width: 6), Text('Recall'), SizedBox(width: 6), KeyCap('F5')]),
+                    ),
+                  ),
+                ),
+              ),
             ]),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 60,
+              child: pay('Pay & print', payPrintShortcut, Icons.print_outlined, () => startCheckout(context, print: true), primary: true),
+            ),
           ]),
         );
       },

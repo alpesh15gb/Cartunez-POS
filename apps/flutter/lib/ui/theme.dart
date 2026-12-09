@@ -184,7 +184,7 @@ ThemeData buildTheme([Appearance appearance = Appearance.light]) {
     contrastLevel: appearance == Appearance.highContrast ? 1 : 0,
   );
   final hc = appearance == Appearance.highContrast;
-  const radius = BorderRadius.all(Radius.circular(10));
+  const radius = BorderRadius.all(Radius.circular(12));
   const chipRadius = BorderRadius.all(Radius.circular(9));
   final side = BorderSide(color: p.line, width: p.lineWidth);
   final controlSide = BorderSide(color: p.outline, width: p.lineWidth);
@@ -274,7 +274,8 @@ ThemeData buildTheme([Appearance appearance = Appearance.light]) {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size(64, 46),
+        // 48dp minimum keeps touch targets comfortable on shop-floor tablets.
+        minimumSize: const Size(64, 48),
         shape: const RoundedRectangleBorder(borderRadius: radius),
         textStyle: const TextStyle(fontWeight: FontWeight.w700),
         disabledBackgroundColor: hc ? hcDisabledFill : null,
@@ -283,7 +284,7 @@ ThemeData buildTheme([Appearance appearance = Appearance.light]) {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size(64, 44),
+        minimumSize: const Size(64, 48),
         foregroundColor: p.ink,
         backgroundColor: p.surface,
         disabledForegroundColor: hc ? hcDisabledText : null,
