@@ -257,27 +257,28 @@ class ServiceTiles extends StatelessWidget {
             itemBuilder: (context, i) {
               final s = services[i];
               final price = app.cart['priceLevel'] == 'wholesale' ? s['wholesalePrice'] : s['retailPrice'];
-              final (tint, ink) = tileTint(s['name'], dark: Theme.of(context).brightness == Brightness.dark);
+              final scheme = Theme.of(context).colorScheme;
               return Card(
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: () => addPart(context, s, quick: true),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Container(width: 6, color: ink),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Expanded(child: Text('${s['name']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
-                            CircleAvatar(radius: 13, backgroundColor: tint, child: Icon(Icons.build_outlined, size: 14, color: ink)),
-                          ]),
-                          const Spacer(),
-                          Text(app.money(price as num?), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, fontFeatures: _figures)),
-                        ]),
-                      ),
-                    ),
-                  ]),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(child: Text('${s['name']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))),
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(color: scheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(Tokens.rSm)),
+                          child: Icon(Icons.build_outlined, size: 15, color: scheme.onSurfaceVariant),
+                        ),
+                      ]),
+                      const Spacer(),
+                      Text(app.money(price as num?), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, fontFeatures: _figures)),
+                    ]),
+                  ),
                 ),
               );
             },
@@ -604,8 +605,9 @@ class PaymentDock extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     backgroundColor: Brand.pay,
                     foregroundColor: Colors.white,
-                    textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 0,
+                    textStyle: const TextStyle(fontFamily: appFont, fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: -0.2),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Tokens.rLg)),
                   ),
                   onPressed: onPressed,
                   child: child,
@@ -613,19 +615,19 @@ class PaymentDock extends StatelessWidget {
                 return hasHint ? button : Tooltip(message: 'Pay & print ($key)', child: button);
               }
               // Tender tiles: icon over the label, coloured by tender.
-              final fg = color ?? scheme.onSurface;
               return OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  minimumSize: Size(0, compact ? 48 : 54),
+                  minimumSize: Size(0, compact ? 48 : 56),
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                  backgroundColor: tint ?? scheme.surfaceContainer,
-                  foregroundColor: fg,
-                  side: BorderSide(color: (color ?? scheme.outline).withValues(alpha: 0.35)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  backgroundColor: scheme.surface,
+                  foregroundColor: scheme.onSurface,
+                  textStyle: const TextStyle(fontFamily: appFont, fontSize: 13.5, fontWeight: FontWeight.w600),
+                  side: BorderSide(color: scheme.outlineVariant),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Tokens.rMd)),
                 ),
                 onPressed: onPressed,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(icon, size: 19),
+                  Icon(icon, size: 20, color: onPressed == null ? null : (color ?? scheme.onSurfaceVariant)),
                   const SizedBox(height: 2),
                   Row(mainAxisSize: MainAxisSize.min, children: [Flexible(child: text), if (hasHint) KeyCap(key)]),
                 ]),
@@ -651,11 +653,10 @@ class PaymentDock extends StatelessWidget {
               ].join(' · ');
 
         return Container(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
           decoration: BoxDecoration(
             color: scheme.surface,
-            border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
-            boxShadow: const [BoxShadow(color: Color(0x0F000000), blurRadius: 12, offset: Offset(0, -4))],
+            border: Border(top: BorderSide(color: scheme.outlineVariant)),
           ),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (!compact) summary('Subtotal', app.money(bill?.subtotal ?? 0)),
@@ -681,15 +682,15 @@ class PaymentDock extends StatelessWidget {
                     ? OutlinedButton.icon(onPressed: () => approveFitment(context), icon: const Icon(Icons.verified_user_outlined), label: Text(blocker))
                     : Text(blocker, style: TextStyle(color: scheme.error, fontWeight: FontWeight.w600)),
               ),
-            const SizedBox(height: 4),
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              decoration: BoxDecoration(color: dark ? scheme.surfaceContainerHigh : Brand.ink, borderRadius: BorderRadius.circular(12)),
-              child: Row(children: [
+            const SizedBox(height: 2),
+            const _DashedRule(),
+            Padding(
+              padding: EdgeInsets.fromLTRB(0, compact ? 6 : 10, 0, compact ? 4 : 6),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(exchange ? totalLabel : 'Total', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
-                    if (!exchange) Text(totalLabel, style: const TextStyle(color: Color(0xFFAEB8C9), fontSize: 12)),
+                    Text(exchange ? totalLabel : 'Total', style: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w700, fontSize: 15)),
+                    if (!exchange) Text(totalLabel, style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12.5)),
                   ]),
                 ),
                 const SizedBox(width: 8),
@@ -701,11 +702,12 @@ class PaymentDock extends StatelessWidget {
                     child: Text(app.money(exchange ? netTotal.abs() : (bill?.total ?? 0)),
                         key: const ValueKey('dock-total'),
                         style: TextStyle(
-                          fontSize: 30,
+                          fontSize: compact ? 30 : 34,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: -0.8,
+                          letterSpacing: -1.2,
+                          height: 1.05,
                           fontFeatures: _figures,
-                          color: exchange && netTotal < 0 ? Brand.cyan : Colors.white,
+                          color: exchange && netTotal < 0 ? (dark ? Brand.cyan : Brand.teal) : scheme.onSurface,
                         )),
                   ),
                 ),
@@ -731,7 +733,7 @@ class PaymentDock extends StatelessWidget {
                 child: Tooltip(
                   message: exchange ? 'Complete or remove the exchange instead of holding' : 'Hold this bill',
                   child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 10)),
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46), padding: const EdgeInsets.symmetric(horizontal: 10), side: BorderSide(color: scheme.outlineVariant), foregroundColor: scheme.onSurface),
                     onPressed: lines.isEmpty || exchange || !app.online ? null : () => run(() => parkWithPrompt(context)),
                     child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.pause, size: 18), SizedBox(width: 6), Text('Hold'), SizedBox(width: 6), KeyCap('F4')]),
                   ),
@@ -745,7 +747,7 @@ class PaymentDock extends StatelessWidget {
                   child: Tooltip(
                     message: 'Recall a held bill',
                     child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 10)),
+                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46), padding: const EdgeInsets.symmetric(horizontal: 10), side: BorderSide(color: scheme.outlineVariant), foregroundColor: scheme.onSurface),
                       onPressed: shell == null ? null : () => showParked(context, shell),
                       child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.history, size: 18), SizedBox(width: 6), Text('Recall'), SizedBox(width: 6), KeyCap('F5')]),
                     ),
@@ -773,14 +775,14 @@ class DeskCartPane extends StatelessWidget {
     final app = context.appRead;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 8, 4),
+        padding: const EdgeInsets.fromLTRB(18, 16, 8, 4),
         child: Row(children: [
           Expanded(
             child: Row(children: [
               Flexible(
                 child: Text('Current sale',
                     maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, fontSize: 17)),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, fontSize: 18, letterSpacing: -0.3)),
               ),
               const SizedBox(width: 8),
               ListenableBuilder(
@@ -790,8 +792,9 @@ class DeskCartPane extends StatelessWidget {
                   if (units == 0) return const SizedBox.shrink();
                   return Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(99)),
-                    child: Text('$units', style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontSize: 12, fontWeight: FontWeight.w800)),
+                    decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(99)),
+                    child: Text('$units',
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.w700)),
                   );
                 },
               ),
@@ -909,34 +912,85 @@ class CartPill extends StatelessWidget {
         final summary = lines.isEmpty
             ? 'Exchange credit • ${app.money(exchangeCredit(app.cart))}'
             : '$units ${units == 1 ? 'item' : 'items'} • ${app.money(exchange ? net.abs() : (app.bill?.total ?? 0))}';
+        final count = lines.isEmpty ? null : '$units';
         return SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: FilledButton(
-              key: const ValueKey('cart-pill'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(58),
-                shape: const StadiumBorder(),
-                backgroundColor: Brand.pay,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () => openPhoneCart(context),
-              child: Row(children: [
-                Icon(exchange ? Icons.swap_horiz : Icons.shopping_bag_outlined),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(summary, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontFeatures: _figures)),
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+            child: Material(
+              color: Brand.ink,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Tokens.rLg + 2)),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: const ValueKey('cart-pill'),
+                onTap: () => openPhoneCart(context),
+                child: Container(
+                  height: 62,
+                  padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+                  child: Row(children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(Tokens.rMd)),
+                      child: count == null
+                          ? Icon(exchange ? Icons.swap_horiz : Icons.shopping_bag_outlined, color: Colors.white, size: 20)
+                          : Text(count, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800, fontFeatures: _figures)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(summary,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w600, fontFeatures: _figures)),
+                    ),
+                    Container(
+                      height: 46,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      decoration: BoxDecoration(color: Brand.pay, borderRadius: BorderRadius.circular(Tokens.rMd)),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Text(exchange && lines.isEmpty ? 'View' : 'Pay',
+                            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+                        const SizedBox(width: 6),
+                        const Icon(Icons.arrow_forward, color: Colors.white, size: 18),
+                      ]),
+                    ),
+                  ]),
                 ),
-                Text(exchange && lines.isEmpty ? 'View' : 'Pay', style: const TextStyle(fontWeight: FontWeight.w800)),
-                const Icon(Icons.arrow_forward),
-              ]),
+              ),
             ),
           ),
         );
       },
     );
   }
+}
+
+/// A dashed hairline, like the tear line on a printed receipt.
+class _DashedRule extends StatelessWidget {
+  const _DashedRule();
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 1,
+        child: CustomPaint(painter: _DashPainter(Theme.of(context).colorScheme.outlineVariant), size: const Size(double.infinity, 1)),
+      );
+}
+
+class _DashPainter extends CustomPainter {
+  _DashPainter(this.color);
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.2;
+    for (double x = 0; x < size.width; x += 9) {
+      canvas.drawLine(Offset(x, 0.5), Offset((x + 5).clamp(0, size.width), 0.5), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashPainter old) => old.color != color;
 }
 
 /// The phone cart: a draggable sheet with lines (staff tag), customer,
@@ -966,7 +1020,7 @@ Future<void> openPhoneCart(BuildContext context) {
         maxChildSize: 0.95,
         builder: (context, scroll) => Material(
           color: Theme.of(context).colorScheme.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           clipBehavior: Clip.antiAlias,
           child: Column(children: [
             Expanded(
@@ -984,7 +1038,9 @@ Future<void> openPhoneCart(BuildContext context) {
                       ),
                     ),
                     Row(children: [
-                      Expanded(child: Text('Current sale', style: Theme.of(context).textTheme.titleLarge)),
+                      Expanded(
+                          child: Text('Current sale',
+                              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.4))),
                       if (lines.isNotEmpty || hasExchange)
                         IconButton(
                           tooltip: 'Clear sale',
@@ -1054,12 +1110,13 @@ class _PhoneLine extends StatelessWidget {
     final serialList = (raw['serials'] as List? ?? const []).map((e) => '$e').where((e) => e.isNotEmpty).toList();
     final overrideReason = '${raw['overrideReason'] ?? ''}'.trim();
     final meta = Theme.of(context).textTheme.bodySmall;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.outlineVariant))),
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${product?['name'] ?? raw['productId']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text('${product?['name'] ?? raw['productId']}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
             Text('${app.money(line?.unitPrice ?? 0)} each', style: meta?.copyWith(fontFeatures: _figures)),
             if (serialList.isNotEmpty) Text('Serials: ${serialList.join(', ')}', style: meta),
             if (overrideReason.isNotEmpty) Text('Fitment override: $overrideReason', style: meta),
@@ -1072,17 +1129,30 @@ class _PhoneLine extends StatelessWidget {
             ),
           ]),
         ),
-        IconButton(
-          tooltip: 'Decrease quantity',
-          onPressed: serial ? null : () => setLineQuantity(context, index, qty - 1),
-          icon: Icon(qty <= 1 ? Icons.delete_outline : Icons.remove),
-        ),
-        Text('$qty', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, fontFeatures: _figures)),
-        IconButton(
-          tooltip: 'Increase quantity',
-          onPressed: serial || product?['salesStopped'] == true || (product != null && isOnlineOnly(product))
-              ? null : () => setLineQuantity(context, index, qty + 1),
-          icon: const Icon(Icons.add),
+        Container(
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainer,
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(
+              tooltip: 'Decrease quantity',
+              visualDensity: VisualDensity.compact,
+              iconSize: 18,
+              onPressed: serial ? null : () => setLineQuantity(context, index, qty - 1),
+              icon: Icon(qty <= 1 ? Icons.delete_outline : Icons.remove),
+            ),
+            Text('$qty', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, fontFeatures: _figures)),
+            IconButton(
+              tooltip: 'Increase quantity',
+              visualDensity: VisualDensity.compact,
+              iconSize: 18,
+              onPressed: serial || product?['salesStopped'] == true || (product != null && isOnlineOnly(product))
+                  ? null : () => setLineQuantity(context, index, qty + 1),
+              icon: const Icon(Icons.add),
+            ),
+          ]),
         ),
         SizedBox(
           width: 84,

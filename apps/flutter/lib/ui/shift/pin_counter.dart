@@ -146,7 +146,7 @@ class PinPadState extends State<PinPad> {
               button: true,
               child: OutlinedButton(
                 key: ValueKey('pin-key-$label'),
-                style: OutlinedButton.styleFrom(padding: EdgeInsets.zero, textStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+                style: OutlinedButton.styleFrom(padding: EdgeInsets.zero, textStyle: const TextStyle(fontFamily: appFont, fontSize: 22, fontWeight: FontWeight.w700)),
                 onPressed: widget.busy ? null : onTap,
                 child: child ?? Text(label),
               ),
