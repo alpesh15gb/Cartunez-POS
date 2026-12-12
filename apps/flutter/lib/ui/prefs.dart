@@ -18,7 +18,7 @@ enum Appearance {
 /// Per-device UI preferences (appearance, rail state). Kept on the device in
 /// its own store key, apart from the register workspace.
 class UiPrefs extends ChangeNotifier {
-  UiPrefs({this.appearance = Appearance.light, this.railExpanded = false});
+  UiPrefs({this.appearance = Appearance.light, this.railExpanded = false, this.sidebarCollapsed = false});
 
   static const _key = 'ui-prefs';
 
@@ -26,6 +26,9 @@ class UiPrefs extends ChangeNotifier {
 
   /// Whether the tablet-width rail shows labels. Desktop always shows them.
   bool railExpanded;
+
+  /// Whether the desktop sidebar is folded down to icons.
+  bool sidebarCollapsed;
 
   LocalStore? _store;
 
@@ -36,6 +39,7 @@ class UiPrefs extends ChangeNotifier {
       if (saved is Map) {
         appearance = Appearance.values.where((a) => a.name == saved['appearance']).firstOrNull ?? appearance;
         railExpanded = saved['railExpanded'] == true;
+        sidebarCollapsed = saved['sidebarCollapsed'] == true;
         notifyListeners();
       }
     } catch (_) {
@@ -54,9 +58,14 @@ class UiPrefs extends ChangeNotifier {
     _save();
   }
 
+  void toggleSidebar() {
+    sidebarCollapsed = !sidebarCollapsed;
+    _save();
+  }
+
   void _save() {
     notifyListeners();
-    _store?.write(_key, {'appearance': appearance.name, 'railExpanded': railExpanded}).catchError((_) {});
+    _store?.write(_key, {'appearance': appearance.name, 'railExpanded': railExpanded, 'sidebarCollapsed': sidebarCollapsed}).catchError((_) {});
   }
 }
 

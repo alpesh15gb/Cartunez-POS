@@ -200,8 +200,26 @@ void main() {
     expect(_location(tester), "/home");
   });
 
-  testWidgets("rail icons and labels sit on one centre line", (tester) async {
+  testWidgets("desktop sidebar lines icons and labels up in columns", (tester) async {
     await _open(tester, _signedIn("owner"), "/home", const Size(1400, 900));
+    // Expanded: every icon on one vertical line, every label starting at one left edge.
+    final icons = [Icons.home, Icons.point_of_sale_outlined, Icons.settings_outlined];
+    final iconX = tester.getCenter(find.byIcon(icons.first).first).dx;
+    for (final icon in icons) {
+      expect(tester.getCenter(find.byIcon(icon).first).dx, closeTo(iconX, 1), reason: '$icon');
+    }
+    double left(String label) => tester.getTopLeft(find.descendant(of: find.byType(Tooltip), matching: find.text(label)).first).dx;
+    final labelX = left("Home");
+    for (final label in ["Counter", "Dashboard", "Purchasing", "Settings"]) {
+      expect(left(label), closeTo(labelX, 1), reason: label);
+    }
+    expect(labelX, greaterThan(iconX));
+  });
+
+  testWidgets("collapsed sidebar icons and labels sit on one centre line", (tester) async {
+    await _open(tester, _signedIn("owner"), "/home", const Size(1400, 900));
+    await tester.tap(find.byKey(const ValueKey("sidebar-toggle")));
+    await tester.pumpAndSettle();
     final centre = tester.getCenter(find.byKey(const ValueKey("rail-home"))).dx;
     for (final label in ["Home", "Counter", "Dashboard", "Purchasing", "Settings"]) {
       final text = find.descendant(of: find.byType(Tooltip), matching: find.text(label)).first;

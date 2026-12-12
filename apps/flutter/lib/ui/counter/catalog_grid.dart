@@ -78,10 +78,10 @@ class CounterCatalog extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(wide ? 20 : 16, 0, wide ? 20 : 16, wide ? 24 : 96),
               sliver: SliverGrid.builder(
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 186,
-                  mainAxisExtent: 196,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 10,
+                  maxCrossAxisExtent: 196,
+                  mainAxisExtent: 212,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
                 ),
                 itemCount: parts.length,
                 itemBuilder: (context, i) => PartCard(product: parts[i]),
@@ -141,7 +141,9 @@ class PartCard extends StatelessWidget {
     final price = app.cart['priceLevel'] == 'wholesale' ? product['wholesalePrice'] : product['retailPrice'];
     final vehicle = app.cart['vehicle'] as Map?;
     final hasPhoto = app.photosOf('${product['id']}').isNotEmpty;
-    final (tint, ink) = tileTint(product['name'], dark: Theme.of(context).brightness == Brightness.dark);
+    // Parts without a photo get a quiet neutral tile, so price and stock lead.
+    final tint = scheme.surfaceContainerHigh;
+    final ink = scheme.onSurfaceVariant;
     final fit = vehicle == null ? null : titleCase(fitment(product, Map<String, dynamic>.from(vehicle)).status);
     final sub = [
       ?fit,
@@ -153,7 +155,7 @@ class PartCard extends StatelessWidget {
             ? (Brand.dangerTint, Brand.danger, 'Out')
             : low
                 ? (Brand.warningTint, Brand.warning, '$stock left')
-                : (scheme.surface, scheme.onSurfaceVariant, '$stock');
+                : (scheme.surface, scheme.onSurfaceVariant, '$stock in stock');
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -162,8 +164,12 @@ class PartCard extends StatelessWidget {
         onLongPress: () => addPart(context, product),
         onSecondaryTap: () => addPart(context, product),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SizedBox(
-            height: 88,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+            child: ClipRRect(
+            borderRadius: BorderRadius.circular(Tokens.rMd - 2),
+            child: SizedBox(
+            height: 92,
             child: Stack(fit: StackFit.expand, children: [
               if (hasPhoto)
                 ColoredBox(color: scheme.surfaceContainer, child: PartPhoto(product: product, iconSize: 32, cacheWidth: 320))
@@ -172,7 +178,7 @@ class PartCard extends StatelessWidget {
                   color: tint,
                   child: Center(
                     child: Text(tileInitials('${product['name'] ?? ''}'),
-                        style: TextStyle(color: ink, fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+                        style: TextStyle(color: ink, fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
                   ),
                 ),
               Positioned(
@@ -181,28 +187,24 @@ class PartCard extends StatelessWidget {
                 child: Tooltip(
                   message: service ? 'Service' : out ? (beyondStock(app, product) ? 'Out of stock (can still sell)' : 'Out of stock') : '$stock in stock',
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: badgeBg,
-                      borderRadius: BorderRadius.circular(6),
-                      boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 3, offset: Offset(0, 1))],
-                    ),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      if (!service && !out) ...[Icon(Icons.inventory_2_outlined, size: 11, color: badgeFg), const SizedBox(width: 3)],
-                      Text(badge, style: TextStyle(color: badgeFg, fontSize: 11, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()])),
-                    ]),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(99)),
+                    child: Text(badge,
+                        style: TextStyle(color: badgeFg, fontSize: 11, fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()])),
                   ),
                 ),
               ),
             ]),
           ),
+          ),
+          ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 6, 6),
+              padding: const EdgeInsets.fromLTRB(12, 10, 8, 8),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${product['name']}',
                     maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w700, fontSize: 13.5, height: 1.2)),
+                    style: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w600, fontSize: 13.5, height: 1.25)),
                 if (sub.isNotEmpty)
                   Flexible(
                     child: Padding(
@@ -220,11 +222,16 @@ class PartCard extends StatelessWidget {
                             fontFeatures: const [FontFeature.tabularFigures()])),
                   ),
                   SizedBox(
-                    width: 32,
-                    height: 32,
+                    width: 34,
+                    height: 34,
                     child: IconButton.filled(
                       padding: EdgeInsets.zero,
-                      iconSize: 18,
+                      iconSize: 19,
+                      style: IconButton.styleFrom(
+                        backgroundColor: scheme.primary,
+                        foregroundColor: scheme.onPrimary,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Tokens.rSm + 2)),
+                      ),
                       tooltip: 'Add ${product['name']}',
                       onPressed: () => addPart(context, product, quick: true),
                       icon: const Icon(Icons.add),

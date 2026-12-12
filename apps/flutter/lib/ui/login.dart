@@ -70,19 +70,21 @@ class _LoginScreenState extends State<LoginScreen> {
     final pin = _counter != null && !_useEmail;
     final card = ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 440),
-      child: Card(
+      child: DecoratedBox(
+        decoration: const BoxDecoration(),
         child: Padding(
-          padding: const EdgeInsets.all(28),
+          padding: EdgeInsets.zero,
           child: pin
               ? PinSignIn(counter: _counter!, onUseEmail: () => setState(() => _useEmail = true))
               : Form(
             key: _form,
             child: AutofillGroup(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('Sign in', style: Theme.of(context).textTheme.headlineMedium),
-                const SizedBox(height: 4),
-                Text(context.app.sessionProblem ?? 'Open your shop register.', style: Theme.of(context).textTheme.bodySmall),
-                const SizedBox(height: 22),
+                Text('Sign in', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
+                const SizedBox(height: 6),
+                Text(context.app.sessionProblem ?? 'Welcome back. Open your shop register.',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                const SizedBox(height: 28),
                 TextFormField(
                   controller: _email,
                   autofocus: true,
@@ -167,6 +169,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                 FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), textStyle: const TextStyle(fontFamily: appFont, fontSize: 16, fontWeight: FontWeight.w700)),
                   onPressed: _busy ? null : _submit,
                   child: _busy
                       ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
@@ -178,31 +181,86 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ),
     );
-    final brand = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      const BrandMark(size: 56),
-      const SizedBox(height: 22),
-      RichText(
-        text: const TextSpan(
-          style: TextStyle(fontSize: 52, fontWeight: FontWeight.w800, letterSpacing: -2.4, color: Colors.white),
-          children: [TextSpan(text: 'Cartunez'), TextSpan(text: '.', style: TextStyle(color: Brand.red))],
-        ),
+    final scheme = Theme.of(context).colorScheme;
+    Widget feature(IconData icon, String title, String body) => Padding(
+          padding: const EdgeInsets.only(bottom: 18),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(Tokens.rMd)),
+              child: Icon(icon, size: 20, color: Colors.white),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 2),
+                Text(body, style: const TextStyle(color: Brand.sidebarText, fontSize: 13.5, height: 1.4)),
+              ]),
+            ),
+          ]),
+        );
+    final wordmark = RichText(
+      text: TextSpan(
+        style: TextStyle(fontFamily: appFont, fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.6, color: wide ? Colors.white : scheme.onSurface),
+        children: const [TextSpan(text: 'Cartunez'), TextSpan(text: '.', style: TextStyle(color: Brand.red))],
       ),
-      const SizedBox(height: 8),
-      const Text('Parts counter, stock and billing.', style: TextStyle(color: Brand.sidebarText, fontSize: 18)),
-    ]);
+    );
+    final brandPanel = Container(
+      color: Brand.sidebar,
+      padding: const EdgeInsets.fromLTRB(56, 48, 56, 40),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [const BrandMark(size: 40), const SizedBox(width: 12), wordmark]),
+        const Spacer(),
+        const Text('The counter that\nkeeps up with you.',
+            style: TextStyle(color: Colors.white, fontSize: 44, height: 1.08, fontWeight: FontWeight.w800, letterSpacing: -1.8)),
+        const SizedBox(height: 16),
+        const Text('Parts counter, stock and billing for motor parts shops.',
+            style: TextStyle(color: Brand.sidebarText, fontSize: 17, height: 1.4)),
+        const SizedBox(height: 40),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Column(children: [
+            feature(Icons.qr_code_scanner, 'Scan, bill, print', 'Find any part by name, number or barcode and charge in seconds.'),
+            feature(Icons.inventory_2_outlined, 'Stock that stays true', 'Every sale, return and purchase updates the shelf count.'),
+            feature(Icons.cloud_done_outlined, 'Works offline', 'Keep selling when the internet drops. Sales sync when it is back.'),
+          ]),
+        ),
+        const Spacer(),
+        const Text('Cartunez POS', style: TextStyle(color: Brand.sidebarText, fontSize: 12.5)),
+      ]),
+    );
+    if (wide) {
+      return Scaffold(
+        backgroundColor: scheme.surface,
+        body: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(flex: 11, child: brandPanel),
+          Expanded(
+            flex: 10,
+            child: SafeArea(
+              child: Center(
+                child: SingleChildScrollView(padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 32), child: card),
+              ),
+            ),
+          ),
+        ]),
+      );
+    }
     return Scaffold(
-      backgroundColor: Brand.sidebar,
+      backgroundColor: scheme.surface,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: wide
-                ? Row(mainAxisSize: MainAxisSize.min, children: [brand, const SizedBox(width: 96), card])
-                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const BrandMark(size: 44),
-                    const SizedBox(height: 18),
-                    card,
-                  ]),
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [const BrandMark(size: 40), const SizedBox(width: 12), wordmark]),
+                const SizedBox(height: 40),
+                card,
+              ]),
+            ),
           ),
         ),
       ),

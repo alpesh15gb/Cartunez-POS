@@ -44,22 +44,23 @@ class HomeScreen extends StatelessWidget {
     final greeting = now.hour < 12 ? 'Good morning' : now.hour < 17 ? 'Good afternoon' : 'Good evening';
     final sections = [for (final ws in visibleWorkspaces(app)) if (ws.root != '/home') ws];
     final width = MediaQuery.sizeOf(context).width;
-    final pad = width < 600 ? 16.0 : 28.0;
+    final pad = width < 600 ? 16.0 : 32.0;
     return ListView(
       key: const ValueKey('home-launcher'),
       padding: EdgeInsets.fromLTRB(pad, pad, pad, 40),
       children: [
-        Text(name.isEmpty ? greeting : '$greeting, $name', style: textTheme.headlineSmall),
-        const SizedBox(height: 2),
+        Text(name.isEmpty ? greeting : '$greeting, $name',
+            style: textTheme.headlineSmall?.copyWith(fontSize: width < 600 ? 24 : 28, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
+        const SizedBox(height: 4),
         Text([if (shop.isNotEmpty) shop, formatDay(now)].join(' · '), style: textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-        const SizedBox(height: 20),
+        const SizedBox(height: 22),
         if (app.canSell) ...[
-          const SessionCard(),
-          const SizedBox(height: 16),
           const _QuickActions(),
-          const SizedBox(height: 24),
+          const SizedBox(height: 14),
+          const SessionCard(),
+          const SizedBox(height: 30),
         ],
-        Text('Choose where you want to work', style: textTheme.titleMedium),
+        Text('Choose where you want to work', style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 12),
         LayoutBuilder(builder: (context, c) {
           final columns = c.maxWidth >= 1000 ? 3 : c.maxWidth >= 560 ? 2 : 1;
@@ -115,33 +116,35 @@ class ModuleTile extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Container(
-          decoration: BoxDecoration(border: Border(left: BorderSide(color: color, width: 4))),
-          padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
           child: Row(children: [
             Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon, color: color, size: 24),
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(color: scheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(Tokens.rMd)),
+              child: Icon(icon, color: scheme.onSurface, size: 22),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
-                const SizedBox(height: 2),
-                Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
-                if (badge != null) ...[
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(color: Brand.warningTint, borderRadius: BorderRadius.circular(99)),
-                    child: Text(badge!, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Brand.warning)),
-                  ),
-                ],
+                Row(children: [
+                  Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5))),
+                  if (badge != null) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(color: Brand.warningTint, borderRadius: BorderRadius.circular(99)),
+                      child: Text(badge!, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Brand.warning)),
+                    ),
+                  ],
+                ]),
+                const SizedBox(height: 3),
+                Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
               ]),
             ),
-            Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+            const SizedBox(width: 8),
+            Icon(Icons.arrow_forward, size: 18, color: scheme.onSurfaceVariant),
           ]),
         ),
       ),
@@ -180,19 +183,24 @@ class SessionCard extends StatelessWidget {
     return Card(
       key: const ValueKey('session-card'),
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(color: shift == null ? scheme.outline : Brand.pay, shape: BoxShape.circle),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(color: shift == null ? scheme.surfaceContainerHigh : Brand.payTint, borderRadius: BorderRadius.circular(99)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.circle, size: 8, color: shift == null ? scheme.outline : Brand.pay),
+                const SizedBox(width: 7),
+                Text(shift == null ? 'Drawer closed' : 'Shift open',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: shift == null ? scheme.onSurface : Brand.payDeep)),
+              ]),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(shift == null ? 'Drawer closed' : 'Shift open', style: Theme.of(context).textTheme.titleMedium),
+            const Spacer(),
+            Flexible(
+              child: Text('Business date ${formatDay(app.businessTime(DateTime.now()))}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: Theme.of(context).textTheme.bodySmall),
             ),
-            Text('Business date ${formatDay(app.businessTime(DateTime.now()))}', style: Theme.of(context).textTheme.bodySmall),
           ]),
           const SizedBox(height: 12),
           if (shift == null)
@@ -202,7 +210,8 @@ class SessionCard extends StatelessWidget {
               for (final (label, value) in figures)
                 Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text(label, style: Theme.of(context).textTheme.bodySmall),
-                  Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, fontFeatures: [FontFeature.tabularFigures()])),
+                  const SizedBox(height: 2),
+                  Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.3, fontFeatures: [FontFeature.tabularFigures()])),
                 ]),
             ]),
           const SizedBox(height: 14),
@@ -230,26 +239,30 @@ class _QuickActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.app;
     final holds = counterHolds(app).length;
-    final actions = <(String, IconData, Color, VoidCallback)>[
-      ('New sale', Icons.point_of_sale, Brand.pay, () => context.go('/counter')),
-      ('Held bills${holds > 0 ? ' ($holds)' : ''}', Icons.pause_circle_outline, const Color(0xFFC2560C),
-          () => showParked(context, ShellScope.of(context))),
-      ('Returns & refunds', Icons.assignment_return_outlined, Brand.danger, () => context.go('/orders/returns')),
-      ('Reprint receipt', Icons.print_outlined, Brand.teal, () => context.go('/orders/invoices')),
-      ('Job cards', Icons.build_circle_outlined, const Color(0xFF0E7C86), () => context.go('/orders/jobs')),
-      ('Estimates', Icons.request_quote_outlined, Brand.upi, () => context.go('/orders/estimates')),
+    final actions = <(String, IconData, VoidCallback)>[
+      ('New sale', Icons.point_of_sale, () => context.go('/counter')),
+      ('Held bills${holds > 0 ? ' ($holds)' : ''}', Icons.pause_circle_outline, () => showParked(context, ShellScope.of(context))),
+      ('Returns & refunds', Icons.assignment_return_outlined, () => context.go('/orders/returns')),
+      ('Reprint receipt', Icons.print_outlined, () => context.go('/orders/invoices')),
+      ('Job cards', Icons.build_circle_outlined, () => context.go('/orders/jobs')),
+      ('Estimates', Icons.request_quote_outlined, () => context.go('/orders/estimates')),
     ];
+    final scheme = Theme.of(context).colorScheme;
     return LayoutBuilder(builder: (context, c) {
       final columns = c.maxWidth >= 900 ? 6 : c.maxWidth >= 560 ? 3 : 2;
       final w = (c.maxWidth - 10 * (columns - 1)) / columns;
       return Wrap(spacing: 10, runSpacing: 10, children: [
-        for (final (label, icon, color, onTap) in actions)
+        for (final (i, (label, icon, onTap)) in actions.indexed)
           SizedBox(
             width: w,
-            height: 92,
+            height: 100,
             child: Material(
-              color: color,
-              borderRadius: BorderRadius.circular(14),
+              // The everyday job stands out; the rest stay quiet.
+              color: i == 0 ? Brand.ink : scheme.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(Tokens.rLg),
+                side: i == 0 ? BorderSide.none : BorderSide(color: scheme.outlineVariant),
+              ),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 key: ValueKey('quick-$label'),
@@ -257,9 +270,17 @@ class _QuickActions extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    Icon(icon, color: Colors.white, size: 26),
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: i == 0 ? Brand.pay : scheme.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(Tokens.rSm + 2),
+                      ),
+                      child: Icon(icon, color: i == 0 ? Colors.white : scheme.onSurface, size: 19),
+                    ),
                     Text(label, maxLines: 2, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
+                        style: TextStyle(color: i == 0 ? Colors.white : scheme.onSurface, fontWeight: FontWeight.w700, fontSize: 14)),
                   ]),
                 ),
               ),

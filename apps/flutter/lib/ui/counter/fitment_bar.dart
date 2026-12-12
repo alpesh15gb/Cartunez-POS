@@ -52,7 +52,7 @@ class FitmentBar extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     backgroundColor: Brand.warning,
                     foregroundColor: Colors.white,
-                    textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                    textStyle: const TextStyle(fontFamily: appFont, fontWeight: FontWeight.w700),
                   ),
                   onPressed: app.online ? () => openShiftFromCounter(context, shell) : null,
                   icon: const Icon(Icons.lock_open, size: 18),

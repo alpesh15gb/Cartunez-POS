@@ -624,8 +624,9 @@ class _ShellState extends State<Shell> {
 String navLabel(Workspace ws, AppState app) =>
     ws.root == '/shift' ? (app.isManager || !app.canSell ? 'Reports' : 'Shift') : ws.short;
 
-/// Workspaces on the phone bottom bar; the rest live under More.
-const _phoneRoots = ['/counter', '/orders', '/catalog', '/shift'];
+/// Workspaces on the phone bottom bar; the rest live under More. The counter
+/// sits in the middle as the raised "sell" button.
+const _phoneRoots = ['/orders', '/catalog', '/counter', '/shift'];
 
 const _moreIcons = {
   'import': Icons.upload_file,
@@ -649,28 +650,54 @@ class _PhoneNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final primary = [for (final root in _phoneRoots) ...visible.where((ws) => ws.root == root)];
     final index = active == null ? -1 : primary.indexOf(active!);
-    return NavigationBar(
-      selectedIndex: index < 0 ? primary.length : index,
-      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      onDestinationSelected: (i) {
-        if (i >= primary.length) return onMore();
-        // Tapping Stock again opens the camera scanner.
-        if (i == index && primary[i].root == '/catalog' && supportsBarcodeCamera) return onScan();
-        onOpen(primary[i]);
-      },
-      destinations: [
-        for (final ws in primary)
-          NavigationDestination(
-            icon: Icon(ws.root == '/catalog' ? Icons.qr_code_scanner : ws.icon),
-            label: navLabel(ws, context.app),
-            tooltip: ws.root == '/catalog' ? 'Stock (tap again to scan)' : ws.label,
+    final scheme = Theme.of(context).colorScheme;
+    Widget icon(Workspace ws, bool selected) {
+      if (ws.root == '/counter') {
+        // The everyday job gets a raised button in the middle of the bar.
+        return Container(
+          key: const ValueKey('phone-nav-sell'),
+          width: 46,
+          height: 34,
+          decoration: BoxDecoration(
+            color: selected ? Brand.pay : scheme.onSurface,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: const [BoxShadow(color: Color(0x290E1525), blurRadius: 10, offset: Offset(0, 4))],
           ),
-        const NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
-      ],
+          child: const Icon(Icons.point_of_sale, color: Colors.white, size: 21),
+        );
+      }
+      final data = ws.root == '/catalog' ? Icons.qr_code_scanner : (selected ? (_filled[ws.root] ?? ws.icon) : ws.icon);
+      return Icon(data);
+    }
+
+    return DecoratedBox(
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: scheme.outlineVariant))),
+      child: NavigationBar(
+        selectedIndex: index < 0 ? primary.length : index,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        indicatorColor: Colors.transparent,
+        onDestinationSelected: (i) {
+          if (i >= primary.length) return onMore();
+          // Tapping Stock again opens the camera scanner.
+          if (i == index && primary[i].root == '/catalog' && supportsBarcodeCamera) return onScan();
+          onOpen(primary[i]);
+        },
+        destinations: [
+          for (final ws in primary)
+            NavigationDestination(
+              icon: icon(ws, false),
+              selectedIcon: icon(ws, true),
+              label: navLabel(ws, context.app),
+              tooltip: ws.root == '/catalog' ? 'Stock (tap again to scan)' : ws.label,
+            ),
+          const NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
+        ],
+      ),
     );
   }
 }
 
+/// Desktop: a labelled sidebar that can fold to icons. Tablet: an icon rail.
 class _Rail extends StatelessWidget {
   const _Rail({required this.workspaces, required this.active, required this.onOpen, required this.onDashboard,
     required this.dashboardSelected, required this.onSettings, required this.settingsSelected, required this.onHome});
@@ -683,74 +710,127 @@ class _Rail extends StatelessWidget {
   final VoidCallback onSettings;
   final bool settingsSelected;
 
-  static String _short(Workspace ws, AppState app) => navLabel(ws, app);
-
   @override
   Widget build(BuildContext context) {
     final app = context.app;
+    final prefs = UiPrefsScope.maybeOf(context);
+    final desktop = DeviceLayout.of(context) == DeviceLayout.desktop;
+    final expanded = desktop && !(prefs?.sidebarCollapsed ?? false);
+    final scheme = Theme.of(context).colorScheme;
     final attention = app.pending.isNotEmpty || app.list('conflicts').any((c) => c['status'] == 'pending');
     final destinations = <(String, String, IconData, IconData, bool, bool, VoidCallback)>[
       // Settings has its own place at the bottom of the rail.
       for (final ws in workspaces.where((ws) => ws.root != '/settings')) ...[
-        (_short(ws, app), ws.labelFor(app), ws.icon, _filled[ws.root] ?? ws.icon, ws == active && !settingsSelected,
-            ws.root == '/shift' && attention, () => onOpen(ws)),
+        (expanded ? ws.labelFor(app) : navLabel(ws, app), ws.labelFor(app), ws.icon, _filled[ws.root] ?? ws.icon,
+            ws == active && !settingsSelected, ws.root == '/shift' && attention, () => onOpen(ws)),
         if (ws.root == '/counter' && onDashboard != null)
           ('Dashboard', 'Dashboard', Icons.dashboard_outlined, Icons.dashboard, dashboardSelected, false, onDashboard!),
       ],
     ];
     final user = '${app.session?.user['name'] ?? ''}'.trim();
     final initials = user.isEmpty ? '?' : user.split(RegExp(r'\s+')).take(2).map((w) => w[0].toUpperCase()).join();
+    final shop = '${app.business['tradingName'] ?? app.business['legalName'] ?? 'Cartunez POS'}';
+    final branch = '${app.snapshot['branch']?['name'] ?? app.session?.branchId ?? ''}';
     // Short windows (a 1366x768 laptop browser is ~650 px tall) tighten the rail
     // so every destination stays visible instead of scrolling out of sight.
     final dense = MediaQuery.sizeOf(context).height < 780;
-    return Container(
-      width: DeviceLayout.of(context) == DeviceLayout.desktop ? 92 : 80,
-      color: Brand.sidebar,
+    final avatar = CircleAvatar(
+      radius: 16,
+      backgroundColor: scheme.primaryContainer,
+      child: Text(initials, style: TextStyle(color: scheme.onPrimaryContainer, fontSize: 12, fontWeight: FontWeight.w700)),
+    );
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      width: expanded ? 248 : 84,
+      decoration: BoxDecoration(color: scheme.surface, border: Border(right: BorderSide(color: scheme.outlineVariant))),
       child: SafeArea(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
-            padding: EdgeInsets.fromLTRB(0, dense ? 10 : 16, 0, dense ? 8 : 14),
+            padding: EdgeInsets.fromLTRB(expanded ? 14 : 0, dense ? 12 : 18, expanded ? 14 : 0, dense ? 10 : 16),
             child: Tooltip(
-              message: '${app.business['tradingName'] ?? app.business['legalName'] ?? 'Cartunez POS'} · Home',
-              child: Center(
-                child: InkWell(
-                  key: const ValueKey('rail-home'),
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: onHome,
-                  child: const BrandMark(size: 42),
-                ),
-              ),
+              message: '$shop · Home',
+              child: expanded
+                  ? InkWell(
+                      key: const ValueKey('rail-home'),
+                      borderRadius: BorderRadius.circular(Tokens.rMd),
+                      onTap: onHome,
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Row(children: [
+                          const BrandMark(size: 36),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                              Text(shop, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: scheme.onSurface)),
+                              Text(branch.isEmpty ? 'Point of sale' : branch, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                            ]),
+                          ),
+                        ]),
+                      ),
+                    )
+                  : Center(
+                      child: InkWell(
+                        key: const ValueKey('rail-home'),
+                        borderRadius: BorderRadius.circular(Tokens.rMd),
+                        onTap: onHome,
+                        child: const BrandMark(size: 40),
+                      ),
+                    ),
             ),
           ),
+          if (expanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(26, 0, 14, 6),
+              child: Text('WORKSPACE', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.9, color: scheme.onSurfaceVariant)),
+            ),
           Expanded(
-            child: ListView(padding: const EdgeInsets.symmetric(horizontal: 6), children: [
+            child: ListView(padding: EdgeInsets.symmetric(horizontal: expanded ? 12 : 8), children: [
               for (final (label, full, icon, filled, selected, showBadge, open) in destinations)
-                _RailItem(label: label, tooltip: full, icon: selected ? filled : icon, selected: selected, badge: showBadge, onTap: open, dense: dense),
+                _RailItem(label: label, tooltip: full, icon: selected ? filled : icon, selected: selected, badge: showBadge, onTap: open,
+                    dense: dense, expanded: expanded),
             ]),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: _RailItem(label: 'Settings', tooltip: 'Settings', icon: settingsSelected ? Icons.settings : Icons.settings_outlined,
-                selected: settingsSelected, badge: false, onTap: onSettings, dense: dense),
+            padding: EdgeInsets.symmetric(horizontal: expanded ? 12 : 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _RailItem(label: 'Settings', tooltip: 'Settings', icon: settingsSelected ? Icons.settings : Icons.settings_outlined,
+                  selected: settingsSelected, badge: false, onTap: onSettings, dense: dense, expanded: expanded),
+              if (desktop && prefs != null)
+                _RailItem(
+                  key: const ValueKey('sidebar-toggle'),
+                  label: expanded ? 'Collapse' : 'Expand',
+                  tooltip: expanded ? 'Collapse sidebar' : 'Expand sidebar',
+                  icon: expanded ? Icons.keyboard_double_arrow_left : Icons.keyboard_double_arrow_right,
+                  selected: false, badge: false, onTap: prefs.toggleSidebar, dense: dense, expanded: expanded, quiet: true),
+            ]),
           ),
-          SizedBox(height: dense ? 2 : 6),
+          Divider(height: dense ? 12 : 20, indent: 14, endIndent: 14),
           Padding(
-            padding: EdgeInsets.fromLTRB(8, dense ? 4 : 6, 8, dense ? 8 : 14),
+            padding: EdgeInsets.fromLTRB(expanded ? 18 : 8, 0, expanded ? 14 : 8, dense ? 10 : 16),
             child: Tooltip(
-              message: '${app.snapshot['branch']?['name'] ?? app.session?.branchId ?? ''}\n$user · ${titleCase(app.role)}',
-              child: Column(children: [
-                CircleAvatar(
-                  radius: 17,
-                  backgroundColor: Brand.sidebarSelection,
-                  child: Text(initials, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800)),
-                ),
-                const SizedBox(height: 5),
-                Text('${app.snapshot['branch']?['name'] ?? app.session?.branchId ?? ''}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Brand.sidebarMuted, fontSize: 10.5)),
-              ]),
+              message: '$branch\n$user · ${titleCase(app.role)}',
+              child: expanded
+                  ? Row(children: [
+                      avatar,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                          Text(user.isEmpty ? titleCase(app.role) : user, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: scheme.onSurface)),
+                          Text(titleCase(app.role), maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant)),
+                        ]),
+                      ),
+                    ])
+                  : Column(children: [
+                      avatar,
+                      const SizedBox(height: 4),
+                      Text(branch, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+                          style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 10.5)),
+                    ]),
             ),
           ),
         ]),
@@ -771,8 +851,13 @@ const _filled = {
 };
 
 class _RailItem extends StatelessWidget {
-  const _RailItem({required this.label, required this.tooltip, required this.icon, required this.selected, required this.badge, required this.onTap, this.dense = false});
+  const _RailItem({super.key, required this.label, required this.tooltip, required this.icon, required this.selected, required this.badge,
+    required this.onTap, this.dense = false, this.expanded = false, this.quiet = false});
   final bool dense;
+  final bool expanded;
+
+  /// A housekeeping entry (collapse): muted and smaller.
+  final bool quiet;
   final String label;
   final String tooltip;
   final IconData icon;
@@ -782,51 +867,59 @@ class _RailItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? Colors.white : Brand.sidebarText;
+    final scheme = Theme.of(context).colorScheme;
+    final fg = selected ? scheme.onPrimaryContainer : quiet ? scheme.onSurfaceVariant : scheme.onSurface;
+    final iconColor = selected ? scheme.primary : scheme.onSurfaceVariant;
+    final glyph = Badge(
+      isLabelVisible: badge,
+      backgroundColor: const Color(0xFFF0A43A),
+      smallSize: 8,
+      child: Icon(icon, size: expanded ? 20 : (dense ? 21 : 22), color: iconColor),
+    );
+    final Widget body;
+    if (expanded) {
+      body = Padding(
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: dense ? 8 : 10),
+        child: Row(children: [
+          glyph,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: fg, fontSize: quiet ? 13 : 14, height: 1.2, fontWeight: selected ? FontWeight.w600 : FontWeight.w500)),
+          ),
+        ]),
+      );
+    } else {
+      // Full width so every icon and label sits on the rail's centre line,
+      // not hugging the left edge at its own text width.
+      body = Padding(
+        padding: EdgeInsets.fromLTRB(3, dense ? 7 : 9, 3, dense ? 6 : 8),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
+          const SizedBox(width: double.infinity),
+          glyph,
+          SizedBox(height: dense ? 3 : 4),
+          Builder(builder: (context) {
+            final text = Text(label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: fg, fontSize: 11, height: 1.15, fontWeight: selected ? FontWeight.w700 : FontWeight.w500));
+            // One long word (Dashboard, Purchasing) shrinks instead of breaking mid-word.
+            return label.contains(' ') ? text : FittedBox(fit: BoxFit.scaleDown, child: text);
+          }),
+        ]),
+      );
+    }
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: dense ? 1 : 3),
+      padding: EdgeInsets.symmetric(vertical: dense ? 1 : 2),
       child: Tooltip(
-        message: tooltip == label ? '' : tooltip,
+        message: expanded || tooltip == label ? '' : tooltip,
         waitDuration: const Duration(milliseconds: 400),
         child: Material(
-          color: selected ? Brand.sidebarSelection : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
+          color: selected ? scheme.primaryContainer : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
           clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            hoverColor: Brand.sidebarHover,
-            onTap: onTap,
-            child: Stack(children: [
-              if (selected)
-                Positioned(
-                  left: 0, top: dense ? 10 : 14, bottom: dense ? 10 : 14,
-                  child: Container(width: 3, decoration: const BoxDecoration(color: Brand.cyan, borderRadius: BorderRadius.horizontal(right: Radius.circular(3)))),
-                ),
-              // Full width so every icon and label sits on the rail's centre line,
-              // not hugging the left edge at its own text width.
-              Padding(
-                padding: EdgeInsets.fromLTRB(3, dense ? 6 : 10, 3, dense ? 5 : 9),
-                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
-                  const SizedBox(width: double.infinity),
-                  Badge(
-                    isLabelVisible: badge,
-                    backgroundColor: const Color(0xFFF0A43A),
-                    smallSize: 8,
-                    child: Icon(icon, size: dense ? 21 : 23, color: selected ? Brand.cyan : Brand.sidebarText),
-                  ),
-                  SizedBox(height: dense ? 3 : 5),
-                  Builder(builder: (context) {
-                    final text = Text(label,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: color, fontSize: 11.5, height: 1.15, fontWeight: selected ? FontWeight.w700 : FontWeight.w500));
-                    // One long word (Dashboard, Purchasing) shrinks instead of breaking mid-word.
-                    return label.contains(' ') ? text : FittedBox(fit: BoxFit.scaleDown, child: text);
-                  }),
-                ]),
-              ),
-            ]),
-          ),
+          child: InkWell(onTap: onTap, child: body),
         ),
       ),
     );
@@ -898,7 +991,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
         if (destination.navParent == null && !(destination.id == 'dashboard' && app.isManager)) destination,
     ];
     final layout = DeviceLayout.of(context);
-    final pad = switch (layout) { DeviceLayout.phone => 16.0, DeviceLayout.tablet => 28.0, DeviceLayout.desktop => 24.0 };
+    final pad = switch (layout) { DeviceLayout.phone => 16.0, DeviceLayout.tablet => 28.0, DeviceLayout.desktop => 32.0 };
     final textTheme = Theme.of(context).textTheme;
     // UI polish: on phones a record page (a customer, a job card) gets a
     // compact back-arrow header instead of the workspace heading and tabs.
@@ -925,38 +1018,27 @@ class _WorkspacePageState extends State<WorkspacePage> {
         ),
       ]);
     }
-    final scheme = Theme.of(context).colorScheme;
     final strip = !managerDashboard && tabs.length > 1;
+    final phone = layout == DeviceLayout.phone;
     return ListView(
       padding: const EdgeInsets.only(bottom: 40),
       children: [
-        Container(
-          decoration: BoxDecoration(color: scheme.surface, border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor))),
-          padding: EdgeInsets.fromLTRB(pad, layout == DeviceLayout.phone ? 16 : 18, pad, strip ? 12 : 16),
+        Padding(
+          padding: EdgeInsets.fromLTRB(pad, phone ? 16 : 24, pad, strip ? 4 : 8),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Container(
-                width: 40, height: 40,
-                decoration: BoxDecoration(color: Brand.module(ws.root), borderRadius: BorderRadius.circular(11)),
-                child: Icon(_filled[ws.root] ?? ws.icon, size: 21, color: Colors.white),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(managerDashboard ? tab.label : ws.labelFor(app),
-                      style: (layout == DeviceLayout.phone ? textTheme.titleLarge : textTheme.headlineSmall)?.copyWith(fontWeight: FontWeight.w800)),
-                  Text(tab.help, style: textTheme.bodySmall),
-                ]),
-              ),
-            ]),
+            Text(managerDashboard ? tab.label : ws.labelFor(app),
+                style: (phone ? textTheme.titleLarge?.copyWith(fontSize: 22) : textTheme.headlineSmall?.copyWith(fontSize: 26))
+                    ?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.6)),
+            const SizedBox(height: 4),
+            Text(tab.help, style: textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             if (strip) ...[
-              const SizedBox(height: 14),
+              SizedBox(height: phone ? 14 : 18),
               WorkspaceTabStrip(tabs: tabs, selected: tab.navParent ?? tab.id, onSelect: (t) => context.go(t.path)),
             ],
           ]),
         ),
         Padding(
-          padding: EdgeInsets.fromLTRB(pad, layout == DeviceLayout.phone ? 14 : 20, pad, 0),
+          padding: EdgeInsets.fromLTRB(pad, phone ? 12 : 16, pad, 0),
           child: body,
         ),
       ],
@@ -977,7 +1059,7 @@ class WorkspaceTabStrip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Wrap(
       spacing: 6,
-      runSpacing: 6,
+      runSpacing: 8,
       children: [
         for (final tab in tabs)
           ChoiceChip(
@@ -986,7 +1068,7 @@ class WorkspaceTabStrip extends StatelessWidget {
             selected: tab.id == selected,
             showCheckmark: false,
             side: tab.id == selected ? BorderSide.none : BorderSide(color: scheme.outlineVariant),
-            backgroundColor: scheme.surfaceContainer,
+            backgroundColor: scheme.surface,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             onSelected: (_) => onSelect(tab),
           ),
@@ -1013,31 +1095,38 @@ class _TopBar extends StatelessWidget {
     final tiny = MediaQuery.sizeOf(context).width < 420;
     final scheme = Theme.of(context).colorScheme;
     final prefs = UiPrefsScope.maybeOf(context);
+    final offlineInk = Theme.of(context).brightness == Brightness.dark ? const Color(0xFFFFC46B) : Brand.warning;
     final status = Row(mainAxisSize: MainAxisSize.min, children: [
       Tooltip(
         message: app.online ? 'Connected. Tap to refresh.' : 'Offline. Tap to retry.',
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () => app.sync(loud: true),
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: tiny ? 8 : 10, vertical: 6),
-            child: ValueListenableBuilder<bool>(
-              valueListenable: app.syncState.syncingNotifier,
-              builder: (context, syncing, _) => Row(mainAxisSize: MainAxisSize.min, children: [
-                syncing
-                    ? const SizedBox(width: 10, height: 10, child: CircularProgressIndicator(strokeWidth: 1.6))
-                    : Icon(Icons.circle, size: tiny ? 11 : 9, color: app.online ? Theme.of(context).colorScheme.primary : const Color(0xFFB46C15),
-                        semanticLabel: app.online ? 'Online' : 'Offline'),
-                if (!tiny) ...[
-                  const SizedBox(width: 7),
-                  Text(app.online ? 'Online' : 'Offline', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
-                ],
-              ]),
+        child: Material(
+          color: tiny ? Colors.transparent : (app.online ? scheme.surfaceContainer : Brand.warningTint),
+          shape: StadiumBorder(side: tiny ? BorderSide.none : BorderSide(color: app.online ? scheme.outlineVariant : Colors.transparent)),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: () => app.sync(loud: true),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: tiny ? 8 : 11, vertical: 7),
+              child: ValueListenableBuilder<bool>(
+                valueListenable: app.syncState.syncingNotifier,
+                builder: (context, syncing, _) => Row(mainAxisSize: MainAxisSize.min, children: [
+                  syncing
+                      ? const SizedBox(width: 10, height: 10, child: CircularProgressIndicator(strokeWidth: 1.6))
+                      : Icon(Icons.circle, size: tiny ? 11 : 8, color: app.online ? Brand.pay : const Color(0xFFE08A1E),
+                          semanticLabel: app.online ? 'Online' : 'Offline'),
+                  if (!tiny) ...[
+                    const SizedBox(width: 7),
+                    Text(app.online ? 'Online' : 'Offline',
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: app.online ? scheme.onSurfaceVariant : offlineInk)),
+                  ],
+                ]),
+              ),
             ),
           ),
         ),
       ),
-      if (!tiny && app.pending.isNotEmpty && app.canSell)
+      if (!tiny && app.pending.isNotEmpty && app.canSell) ...[
+        const SizedBox(width: 6),
         Tooltip(
           message: 'Open Sync & audit to confirm or send waiting sales',
           child: ActionChip(
@@ -1051,12 +1140,15 @@ class _TopBar extends StatelessWidget {
             onPressed: () => controller.open('sync'),
           ),
         ),
+      ],
     ]);
     final scans = {'billing', 'parts', 'bins'}.contains(controller.section);
+    final quietBorder = OutlineInputBorder(borderRadius: BorderRadius.circular(Tokens.rMd), borderSide: BorderSide(color: scheme.outlineVariant));
+    final iconStyle = IconButton.styleFrom(foregroundColor: scheme.onSurfaceVariant);
     return Container(
-      height: layout == DeviceLayout.desktop ? 60 : 64,
-      padding: EdgeInsets.symmetric(horizontal: narrow ? 12 : 24),
-      decoration: BoxDecoration(color: scheme.surface, border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor))),
+      height: narrow ? 60 : 64,
+      padding: EdgeInsets.symmetric(horizontal: narrow ? 10 : layout == DeviceLayout.desktop ? 24 : 14),
+      decoration: BoxDecoration(color: scheme.surface, border: Border(bottom: BorderSide(color: scheme.outlineVariant))),
       child: Row(children: [
         if (!searchable)
           const Spacer()
@@ -1071,7 +1163,13 @@ class _TopBar extends StatelessWidget {
                     controller: controller.search,
                     focusNode: controller.searchFocus,
                     textInputAction: TextInputAction.search,
+                    style: const TextStyle(fontSize: 14.5),
                     decoration: InputDecoration(
+                      filled: true,
+                      fillColor: scheme.surfaceContainer,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      enabledBorder: quietBorder,
+                      border: quietBorder,
                       hintText: switch (controller.section) {
                         'billing' => narrow ? 'Find a part' : showKeyHints(context) ? 'Search or scan parts  (F1)' : 'Search or scan parts',
                         'vehicles' => tiny ? 'Find a vehicle' : 'Registration, VIN or owner',
@@ -1098,6 +1196,11 @@ class _TopBar extends StatelessWidget {
                 IconButton.filledTonal(
                   tooltip: 'Scan barcode',
                   visualDensity: tiny ? VisualDensity.compact : null,
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(46, 46),
+                    backgroundColor: scheme.primaryContainer,
+                    foregroundColor: scheme.onPrimaryContainer,
+                  ),
                   onPressed: () async {
                     final code = await requestBarcode(context);
                     if (code != null && context.mounted) handleScan(context, controller, code);
@@ -1107,35 +1210,38 @@ class _TopBar extends StatelessWidget {
               ],
             ]),
           ),
-        if (searchable) SizedBox(width: tiny ? 4 : 8),
+        SizedBox(width: searchable ? (tiny ? 4 : 12) : 0),
         status,
+        if (!narrow) const SizedBox(width: 6),
         if (!narrow && prefs != null)
           IconButton(
+            style: iconStyle,
             tooltip: 'Appearance: ${prefs.appearance.label} (switch to ${prefs.appearance.next.label})',
             onPressed: () => prefs.setAppearance(prefs.appearance.next),
             icon: Icon(prefs.appearance.icon),
           ),
-        if (layout == DeviceLayout.desktop) const _UserChip(),
         // WS-D: switch user / lock the counter.
         IconButton(
+          style: iconStyle,
           tooltip: 'Switch user (Ctrl+L)',
           visualDensity: tiny ? VisualDensity.compact : null,
           onPressed: () => lockCounter(app),
           icon: const Icon(Icons.switch_account_outlined),
         ),
-        if (app.canSell) ...[
-          SizedBox(width: tiny ? 0 : 6),
+        if (app.canSell)
           Badge(
             isLabelVisible: counterHolds(app).isNotEmpty, // Integration: job reservations are not counter bills
             label: Text('${counterHolds(app).length}'),
+            offset: const Offset(-4, 4),
             child: IconButton(
+              style: iconStyle,
               tooltip: 'Held bills',
               visualDensity: tiny ? VisualDensity.compact : null,
               onPressed: () => showParked(context, controller),
               icon: const Icon(Icons.pause_circle_outline),
             ),
           ),
-        ],
+        if (layout == DeviceLayout.desktop) const _UserChip(),
       ]),
     );
   }
@@ -1155,24 +1261,24 @@ class _UserChip extends StatelessWidget {
     final branch = '${app.snapshot['branch']?['name'] ?? ''}';
     return Container(
       key: const ValueKey('top-user-chip'),
-      margin: const EdgeInsets.symmetric(horizontal: 8),
-      padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
-      decoration: BoxDecoration(color: scheme.surfaceContainer, borderRadius: BorderRadius.circular(99), border: Border.all(color: scheme.outlineVariant)),
+      margin: const EdgeInsets.only(left: 10),
+      padding: const EdgeInsets.fromLTRB(12, 0, 0, 0),
+      decoration: BoxDecoration(border: Border(left: BorderSide(color: scheme.outlineVariant))),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        CircleAvatar(
-          radius: 15,
-          backgroundColor: scheme.primary,
-          child: Text(initials, style: TextStyle(color: scheme.onPrimary, fontSize: 11.5, fontWeight: FontWeight.w800)),
-        ),
-        const SizedBox(width: 8),
         ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 200),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          constraints: const BoxConstraints(maxWidth: 190),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
             Text(user.isEmpty ? titleCase(app.role) : '$user · ${titleCase(app.role)}',
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
             Text(branch.isEmpty ? shop : '$shop · $branch',
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant)),
           ]),
+        ),
+        const SizedBox(width: 10),
+        CircleAvatar(
+          radius: 17,
+          backgroundColor: scheme.primary,
+          child: Text(initials, style: TextStyle(color: scheme.onPrimary, fontSize: 12, fontWeight: FontWeight.w700)),
         ),
       ]),
     );

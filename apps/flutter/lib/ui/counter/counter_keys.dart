@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../../main.dart';
 import '../shell.dart';
+import '../theme.dart';
 import 'counter_actions.dart';
 import 'counter_flow.dart';
 import 'held_bills.dart';
@@ -394,31 +395,46 @@ class CounterKeyBar extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Container(
       key: const ValueKey('counter-key-bar'),
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      decoration: BoxDecoration(color: scheme.surface, border: Border(top: BorderSide(color: Theme.of(context).dividerColor))),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      decoration: BoxDecoration(color: scheme.surface, border: Border(top: BorderSide(color: scheme.outlineVariant))),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(children: [
-          for (final (key, label, color, onTap) in keys)
+          // Monochrome keycaps: the key name sits in a small cap, the action
+          // beside it. Colour stays for the payment buttons in the cart.
+          for (final (key, label, _, onTap) in keys)
             Padding(
-              padding: const EdgeInsets.only(right: 6),
+              padding: const EdgeInsets.only(right: 4),
               child: Material(
-                color: onTap == null ? scheme.surfaceContainerHigh : color,
-                borderRadius: BorderRadius.circular(9),
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(Tokens.rSm),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   key: ValueKey('key-bar-$key'),
                   onTap: onTap,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text(key, style: TextStyle(
-                          fontSize: 11, fontWeight: FontWeight.w800,
-                          color: onTap == null ? scheme.onSurfaceVariant : Colors.white.withValues(alpha: 0.8))),
-                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainer,
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border(
+                            top: BorderSide(color: scheme.outlineVariant),
+                            left: BorderSide(color: scheme.outlineVariant),
+                            right: BorderSide(color: scheme.outlineVariant),
+                            bottom: BorderSide(color: scheme.outlineVariant, width: 2),
+                          ),
+                        ),
+                        child: Text(key, style: TextStyle(
+                            fontSize: 11, fontWeight: FontWeight.w700,
+                            color: onTap == null ? scheme.onSurfaceVariant.withValues(alpha: 0.6) : scheme.onSurface)),
+                      ),
+                      const SizedBox(width: 7),
                       Text(label, style: TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w700,
-                          color: onTap == null ? scheme.onSurfaceVariant : Colors.white)),
+                          fontSize: 13, fontWeight: FontWeight.w600,
+                          color: onTap == null ? scheme.onSurfaceVariant.withValues(alpha: 0.6) : scheme.onSurface)),
                     ]),
                   ),
                 ),
