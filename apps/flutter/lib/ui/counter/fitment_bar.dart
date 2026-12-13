@@ -132,7 +132,8 @@ class _Banner extends StatelessWidget {
             Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(icon, size: 20, color: color),
               const SizedBox(width: 10),
-              Text(text, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+              // Wraps onto a second line on narrow phones instead of running off the edge.
+              Flexible(child: Text(text, style: TextStyle(color: color, fontWeight: FontWeight.w700))),
             ]),
             action,
           ],

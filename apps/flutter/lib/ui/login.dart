@@ -133,23 +133,23 @@ class _LoginScreenState extends State<LoginScreen> {
                             validator: (v) => Uri.tryParse((v ?? '').trim())?.hasScheme == true ? null : 'Enter the server address',
                           ),
                           const SizedBox(height: 14),
-                          Row(children: [
-                            Expanded(
-                              child: TextFormField(
-                                controller: _org,
-                                decoration: const InputDecoration(labelText: 'Organization code'),
-                                validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: TextFormField(
-                                controller: _branch,
-                                decoration: const InputDecoration(labelText: 'Branch code'),
-                                validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null,
-                              ),
-                            ),
-                          ]),
+                          LayoutBuilder(builder: (context, constraints) {
+                            final org = TextFormField(
+                              controller: _org,
+                              decoration: const InputDecoration(labelText: 'Organization code'),
+                              validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null,
+                            );
+                            final branch = TextFormField(
+                              controller: _branch,
+                              decoration: const InputDecoration(labelText: 'Branch code'),
+                              validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null,
+                            );
+                            // Small phones stack the two codes so neither label is cut off.
+                            if (constraints.maxWidth < 360) {
+                              return Column(children: [org, const SizedBox(height: 14), branch]);
+                            }
+                            return Row(children: [Expanded(child: org), const SizedBox(width: 12), Expanded(child: branch)]);
+                          }),
                         ])
                       : const SizedBox.shrink(),
                 ),
@@ -297,6 +297,11 @@ class BrandLogo extends StatelessWidget {
       fit: BoxFit.contain,
       filterQuality: FilterQuality.medium,
       semanticLabel: 'Cartunez, get your car rolling in style',
+      // On the web the file arrives a moment after the form; fade it in
+      // rather than letting it pop into the reserved space.
+      frameBuilder: (context, child, frame, sync) => sync
+          ? child
+          : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: const Duration(milliseconds: 220), curve: Curves.easeOut, child: child),
     );
   }
 }

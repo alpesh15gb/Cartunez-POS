@@ -36,6 +36,8 @@ Future<void> _images(WidgetTester tester) async {
     }
   });
   await tester.pump();
+  // Let the logo's fade-in finish.
+  await tester.pump(const Duration(milliseconds: 300));
 }
 
 void main() {
