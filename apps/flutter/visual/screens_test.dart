@@ -28,6 +28,16 @@ Future<void> _font(String family, List<String> files) async {
   await loader.load();
 }
 
+/// Decodes every image on screen so the brand logo shows in the PNGs.
+Future<void> _images(WidgetTester tester) async {
+  await tester.runAsync(() async {
+    for (final element in find.byType(Image).evaluate()) {
+      await precacheImage((element.widget as Image).image, element);
+    }
+  });
+  await tester.pump();
+}
+
 void main() {
   final fonts = '${Platform.environment['FLUTTER_ROOT'] ?? r'C:\src\flutter'}/bin/cache/artifacts/material_fonts';
 
@@ -53,6 +63,7 @@ void main() {
       await tester.runAsync(state.init);
       await tester.pumpWidget(CartunezApp(state: state));
       await tester.pumpAndSettle();
+      await _images(tester);
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/$name-01-login.png'));
 
       await tester.runAsync(() => state.login(
@@ -70,6 +81,7 @@ void main() {
         }
       });
       await tester.pumpAndSettle();
+      await _images(tester);
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/$name-02-billing.png'));
 
       // Exact SKU lookup must show the match even when catalog rows were copied.
@@ -84,6 +96,7 @@ void main() {
       // Put two parts in the sale and open checkout.
       await tester.tap(find.byTooltip('Add Engine Air Filter'));
       await tester.pumpAndSettle();
+      await _images(tester);
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/$name-03-add-part.png'));
       await tester.tap(find.text('Add to sale'));
       await tester.pumpAndSettle();
@@ -94,6 +107,7 @@ void main() {
       if (name == 'phone') {
         await tester.tap(find.byKey(const ValueKey('cart-pill')));
         await tester.pumpAndSettle();
+        await _images(tester);
         await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/$name-04-cart.png'));
         await tester.tapAt(const Offset(200, 20));
         await tester.pumpAndSettle();
@@ -102,6 +116,7 @@ void main() {
           await tester.pumpAndSettle();
         }
       } else {
+        await _images(tester);
         await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/$name-04-cart.png'));
         await tester.tap(find.text('Pay & print'));
         await tester.pumpAndSettle();
@@ -114,6 +129,7 @@ void main() {
           expect(find.text('Complete sale'), findsOneWidget);
           await tester.pumpAndSettle();
         }
+        await _images(tester);
         await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/$name-05-checkout.png'));
         await tester.tap(find.text('Cancel').last);
         await tester.pumpAndSettle();
@@ -135,6 +151,7 @@ void main() {
         GoRouter.of(rootNavigatorKey.currentContext!).go(path);
         await tester.pumpAndSettle();
         expect(find.byType(screen), findsOneWidget, reason: path);
+        await _images(tester);
         await expectLater(find.byType(MaterialApp),
             matchesGoldenFile('out/$name-${(index++).toString().padLeft(2, '0')}-$shot.png'));
       }
@@ -143,6 +160,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Add part'));
         await tester.pumpAndSettle();
+        await _images(tester);
         await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/$name-20-new-part.png'));
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
