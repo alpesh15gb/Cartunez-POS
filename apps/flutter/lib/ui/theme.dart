@@ -4,32 +4,35 @@ import 'package:flutter/material.dart';
 import 'prefs.dart';
 
 class Brand {
-  // Modern retail palette (2026 redesign): calm neutral surfaces, one blue for
-  // actions and selection, green only for taking payment, the Cartunez red
-  // only for the brand mark. Field names are kept for existing call sites.
-  static const teal = Color(0xFF2558E8); // primary action blue (name kept for old call sites)
-  static const tealDeep = Color(0xFF1C45C4);
-  static const tealBright = Color(0xFF8DAEFF); // primary on dark surfaces
-  static const tealTint = Color(0xFFEBF0FE);
-  static const cyan = Color(0xFF7FA6FF); // selection accent on dark surfaces
-  static const red = Color(0xFFE11D2E); // logo red
+  // Cartunez palette, taken from the logo: sky blue for actions and selection,
+  // charcoal black for ink and the hero surfaces, the logo red as a small
+  // brand accent, green only for taking payment. Field names are kept for
+  // existing call sites.
+  static const sky = Color(0xFF01AFFB); // logo sky blue (highlights, dark-mode actions)
+  static const teal = Color(0xFF007BC0); // primary action: the logo sky, deepened to read on white
+  static const tealDeep = Color(0xFF005A8E); // 7:1 with white text
+  static const tealBright = Color(0xFF3EC1FF); // primary on dark surfaces
+  static const tealTint = Color(0xFFE4F5FE);
+  static const cyan = Color(0xFF5CCBFF); // selection accent on dark surfaces
+  static const red = Color(0xFFE6131F); // logo red
+  static const redTint = Color(0xFFFDE7E8);
   static const pay = Color(0xFF0F8A4A);
   static const payDeep = Color(0xFF0B6E3B);
   static const payTint = Color(0xFFE6F6EC);
   static const upi = Color(0xFF6A3DE8);
   static const upiTint = Color(0xFFF0EBFE);
-  static const ink = Color(0xFF0E1525);
-  static const muted = Color(0xFF5F6878);
-  static const canvas = Color(0xFFF4F5F8);
-  static const line = Color(0xFFE5E7EC);
-  static const neutralTint = Color(0xFFEEF0F4);
-  // Dark brand surfaces (sign-in panel, totals).
-  static const sidebar = Color(0xFF0B1120);
-  static const sidebarHover = Color(0xFF172033);
-  static const sidebarSelection = Color(0xFF1E2A42);
-  static const sidebarLine = Color(0xFF263149);
-  static const sidebarText = Color(0xFFC3CAD8);
-  static const sidebarMuted = Color(0xFF8A94A8);
+  static const ink = Color(0xFF17181C); // logo black
+  static const muted = Color(0xFF5E636D);
+  static const canvas = Color(0xFFF4F6F8);
+  static const line = Color(0xFFE4E7EB);
+  static const neutralTint = Color(0xFFEEF1F4);
+  // Dark brand surfaces (sign-in on dark, totals).
+  static const sidebar = Color(0xFF111215);
+  static const sidebarHover = Color(0xFF1C1E22);
+  static const sidebarSelection = Color(0xFF0B3A57);
+  static const sidebarLine = Color(0xFF2A2D33);
+  static const sidebarText = Color(0xFFC6CAD1);
+  static const sidebarMuted = Color(0xFF8C929C);
   static const danger = Color(0xFFC62828);
   static const dangerTint = Color(0xFFFDEDED);
   static const warning = Color(0xFF9A5B00);
@@ -59,13 +62,13 @@ class Tokens {
 
   /// Soft shadow for floating surfaces (cart dock, sheets, cards on hover).
   static const shadowSoft = [
-    BoxShadow(color: Color(0x0A0E1525), blurRadius: 2, offset: Offset(0, 1)),
-    BoxShadow(color: Color(0x0F0E1525), blurRadius: 16, offset: Offset(0, 6)),
+    BoxShadow(color: Color(0x0A17181C), blurRadius: 2, offset: Offset(0, 1)),
+    BoxShadow(color: Color(0x0F17181C), blurRadius: 16, offset: Offset(0, 6)),
   ];
 
   /// Lifted shadow for things that sit above the page (phone cart bar).
   static const shadowLift = [
-    BoxShadow(color: Color(0x1A0E1525), blurRadius: 24, offset: Offset(0, 10)),
+    BoxShadow(color: Color(0x1A17181C), blurRadius: 24, offset: Offset(0, 10)),
   ];
 }
 
@@ -120,7 +123,7 @@ const _light = _Palette(
   line: Brand.line,
   outline: Color(0xFFC9CED7),
   selection: Brand.tealTint,
-  onSelection: Color(0xFF173A9E),
+  onSelection: Color(0xFF005A8E),
   focus: Brand.teal,
   lineWidth: 1,
   snack: Brand.ink,
@@ -129,39 +132,39 @@ const _light = _Palette(
 const _dark = _Palette(
   brightness: Brightness.dark,
   primary: Brand.tealBright,
-  ink: Color(0xFFEDF1F7),
-  muted: Color(0xFFA3ADBF),
-  canvas: Color(0xFF0A0F1A),
-  surface: Color(0xFF121A29),
-  field: Color(0xFF172033),
-  container: Color(0xFF172033),
-  containerHigh: Color(0xFF212C42),
-  line: Color(0xFF243048),
-  outline: Color(0xFF4D5A73),
-  selection: Color(0xFF1D3466),
-  onSelection: Color(0xFFD3E0FF),
+  ink: Color(0xFFEFF1F4),
+  muted: Color(0xFFA6ACB6),
+  canvas: Color(0xFF0D0E11),
+  surface: Color(0xFF16181C),
+  field: Color(0xFF1D2025),
+  container: Color(0xFF1D2025),
+  containerHigh: Color(0xFF272A30),
+  line: Color(0xFF2C3037),
+  outline: Color(0xFF535A66),
+  selection: Color(0xFF0B3A57),
+  onSelection: Color(0xFFCDEBFF),
   focus: Brand.tealBright,
   lineWidth: 1,
-  snack: Color(0xFF212C42),
+  snack: Color(0xFF272A30),
 );
 
 /// High-contrast light: pure white surfaces, near-black text and heavy borders
 /// for bright shop floors and low-vision staff.
 const _highContrast = _Palette(
   brightness: Brightness.light,
-  primary: Color(0xFF0B3F9E),
+  primary: Color(0xFF00528A),
   ink: Colors.black,
   muted: Brand.ink,
   canvas: Colors.white,
   surface: Colors.white,
   field: Colors.white,
   container: Colors.white,
-  containerHigh: Color(0xFFE9EFF5),
+  containerHigh: Color(0xFFE8F1F7),
   line: Color(0xFF1A1A1A),
   outline: Color(0xFF1A1A1A),
-  selection: Color(0xFFC9DBFB),
-  onSelection: Color(0xFF082F75),
-  focus: Color(0xFF0050C8),
+  selection: Color(0xFFC6E7FA),
+  onSelection: Color(0xFF00385F),
+  focus: Color(0xFF005A99),
   lineWidth: 1.6,
   snack: Colors.black,
 );
@@ -290,7 +293,7 @@ ThemeData buildTheme([Appearance appearance = Appearance.light]) {
       color: p.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 8,
-      shadowColor: const Color(0x330E1525),
+      shadowColor: const Color(0x3317181C),
       shape: RoundedRectangleBorder(borderRadius: radius, side: side),
     ),
     menuTheme: MenuThemeData(
@@ -388,7 +391,7 @@ ThemeData buildTheme([Appearance appearance = Appearance.light]) {
       backgroundColor: p.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 12,
-      shadowColor: const Color(0x400E1525),
+      shadowColor: const Color(0x4017181C),
       titleTextStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: p.ink, fontFamily: appFont),
       shape: RoundedRectangleBorder(
         borderRadius: const BorderRadius.all(Radius.circular(Tokens.rXl)),

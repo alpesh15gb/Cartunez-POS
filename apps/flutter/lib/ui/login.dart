@@ -188,8 +188,8 @@ class _LoginScreenState extends State<LoginScreen> {
             Container(
               width: 38,
               height: 38,
-              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(Tokens.rMd)),
-              child: Icon(icon, size: 20, color: Colors.white),
+              decoration: BoxDecoration(color: Brand.sky.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(Tokens.rMd)),
+              child: Icon(icon, size: 20, color: Brand.sky),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -201,18 +201,14 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ]),
         );
-    final wordmark = RichText(
-      text: TextSpan(
-        style: TextStyle(fontFamily: appFont, fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.6, color: wide ? Colors.white : scheme.onSurface),
-        children: const [TextSpan(text: 'Cartunez'), TextSpan(text: '.', style: TextStyle(color: Brand.red))],
-      ),
-    );
     final brandPanel = Container(
       color: Brand.sidebar,
       padding: const EdgeInsets.fromLTRB(56, 48, 56, 40),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [const BrandMark(size: 40), const SizedBox(width: 12), wordmark]),
+        const BrandLogo(height: 132, onDark: true),
         const Spacer(),
+        Container(width: 56, height: 4, decoration: BoxDecoration(color: Brand.red, borderRadius: BorderRadius.circular(2))),
+        const SizedBox(height: 22),
         const Text('The counter that\nkeeps up with you.',
             style: TextStyle(color: Colors.white, fontSize: 44, height: 1.08, fontWeight: FontWeight.w800, letterSpacing: -1.8)),
         const SizedBox(height: 16),
@@ -228,7 +224,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ]),
         ),
         const Spacer(),
-        const Text('Cartunez POS', style: TextStyle(color: Brand.sidebarText, fontSize: 12.5)),
+        const Text('Cartunez POS · Get your car rolling in style.', style: TextStyle(color: Brand.sidebarText, fontSize: 12.5)),
       ]),
     );
     if (wide) {
@@ -256,8 +252,8 @@ class _LoginScreenState extends State<LoginScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [const BrandMark(size: 40), const SizedBox(width: 12), wordmark]),
-                const SizedBox(height: 40),
+                const Center(child: BrandLogo(height: 112)),
+                const SizedBox(height: 32),
                 card,
               ]),
             ),
@@ -268,34 +264,39 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
+/// The Cartunez emblem (the winged turbo) for the sidebar and other small
+/// spots. [size] is its height; the wings make it about half as wide again.
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 40});
   final double size;
   @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(color: Brand.red, borderRadius: BorderRadius.circular(size * 0.26)),
-        child: CustomPaint(painter: _MarkPainter()),
-      );
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return SizedBox(
+      width: size * 1.5,
+      height: size,
+      child: Image.asset(dark ? 'assets/brand/cartunez-emblem-reversed.png' : 'assets/brand/cartunez-emblem.png',
+          fit: BoxFit.contain, filterQuality: FilterQuality.medium, semanticLabel: 'Cartunez'),
+    );
+  }
 }
 
-class _MarkPainter extends CustomPainter {
+/// The full Cartunez logo. On dark surfaces the black parts turn white.
+class BrandLogo extends StatelessWidget {
+  const BrandLogo({super.key, this.height = 96, this.onDark});
+  final double height;
+  /// Null follows the theme.
+  final bool? onDark;
   @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.white;
-    final w = size.width;
-    for (final (x, h) in [(0.24, 0.44), (0.42, 0.31), (0.60, 0.44)]) {
-      final path = Path()
-        ..moveTo(w * (x + 0.06), w * (0.72 - h))
-        ..lineTo(w * (x + 0.19), w * (0.72 - h))
-        ..lineTo(w * (x + 0.13), w * 0.72)
-        ..lineTo(w * x, w * 0.72)
-        ..close();
-      canvas.drawPath(path, paint);
-    }
+  Widget build(BuildContext context) {
+    final dark = onDark ?? Theme.of(context).brightness == Brightness.dark;
+    return Image.asset(
+      dark ? 'assets/brand/cartunez-logo-reversed.png' : 'assets/brand/cartunez-logo.png',
+      key: const ValueKey('brand-logo'),
+      height: height,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+      semanticLabel: 'Cartunez, get your car rolling in style',
+    );
   }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

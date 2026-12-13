@@ -10,6 +10,7 @@ import '../orders/invoice_code.dart';
 import '../../core/billing.dart';
 import '../../main.dart';
 import '../../state/app_state.dart';
+import '../login.dart' show BrandLogo;
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -90,6 +91,13 @@ class ReceiptView {
         if ((doc['change'] as num? ?? 0) != 0) ('Change', money(doc['change'] as num)),
       ];
 
+  /// The shop's own bills carry the Cartunez logo; any other business name
+  /// prints as plain text.
+  bool get showsBrandLogo => '${business['legalName'] ?? ''} ${business['tradingName'] ?? ''}'
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z]'), '')
+      .contains('cartunez');
+
   List<String> get header => [
         if ('${business['tradingName'] ?? ''}'.isNotEmpty && business['tradingName'] != business['legalName']) '${business['tradingName']}',
         if ('${business['address'] ?? ''}'.isNotEmpty) '${business['address']}',
@@ -110,6 +118,7 @@ Future<void> showReceipt(BuildContext context, Json doc) {
       content: SizedBox(
         width: 520,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (r.showsBrandLogo) ...[const BrandLogo(height: 64), const SizedBox(height: 12)],
           Text(r.kind, style: const TextStyle(color: Brand.teal, fontWeight: FontWeight.w800, fontSize: 11, letterSpacing: 1.2)),
           const SizedBox(height: 4),
           // One line: invoice numbers (MT-2026-00012) must not break at the hyphen.
@@ -266,6 +275,7 @@ Future<void> shareReceiptWhatsApp(AppState app, Json doc) async {
 Future<Uint8List> buildReceiptPdf(AppState app, Json doc) async {
   final r = ReceiptView(app, doc);
   final pdf = pw.Document(theme: await pdfTheme());
+  final logo = r.showsBrandLogo ? pw.MemoryImage((await rootBundle.load('assets/brand/cartunez-logo.png')).buffer.asUint8List()) : null;
   pw.Widget row(String a, String b, {bool strong = false}) => pw.Padding(
         padding: const pw.EdgeInsets.symmetric(vertical: 1.5),
         child: pw.Row(children: [
@@ -278,6 +288,7 @@ Future<Uint8List> buildReceiptPdf(AppState app, Json doc) async {
     pageFormat: PdfPageFormat.roll80,
     margin: const pw.EdgeInsets.all(10),
     build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+      if (logo != null) ...[pw.Center(child: pw.Image(logo, width: 96)), pw.SizedBox(height: 4)],
       pw.Center(child: pw.Text('${r.business['legalName'] ?? r.business['tradingName'] ?? ''}', style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold))),
       for (final line in r.header) pw.Center(child: pw.Text(line, style: const pw.TextStyle(fontSize: 7.5), textAlign: pw.TextAlign.center)),
       pw.SizedBox(height: 6),

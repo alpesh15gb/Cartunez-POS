@@ -659,9 +659,9 @@ class _PhoneNav extends StatelessWidget {
           width: 46,
           height: 34,
           decoration: BoxDecoration(
-            color: selected ? Brand.pay : scheme.onSurface,
+            color: selected ? scheme.primary : scheme.onSurface,
             borderRadius: BorderRadius.circular(12),
-            boxShadow: const [BoxShadow(color: Color(0x290E1525), blurRadius: 10, offset: Offset(0, 4))],
+            boxShadow: const [BoxShadow(color: Color(0x2917181C), blurRadius: 10, offset: Offset(0, 4))],
           ),
           child: const Icon(Icons.point_of_sale, color: Colors.white, size: 21),
         );

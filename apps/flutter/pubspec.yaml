@@ -74,6 +74,7 @@ flutter:
   assets:
     - assets/parts/
     - assets/fonts/
+    - assets/brand/
 
   # Bundled so receipts and the web app never depend on system or downloaded fonts.
   fonts:
@@ -138,14 +139,14 @@ flutter:
 flutter_launcher_icons:
   image_path: assets/icon/icon.png
   android: true
-  adaptive_icon_background: "#C4EC78"
-  adaptive_icon_foreground: assets/icon/icon.png
-  adaptive_icon_foreground_inset: 16
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: assets/icon/icon-foreground.png
+  adaptive_icon_foreground_inset: 0
   web:
     generate: true
     image_path: assets/icon/icon.png
-    background_color: "#101D32"
-    theme_color: "#101D32"
+    background_color: "#FFFFFF"
+    theme_color: "#FFFFFF"
   windows:
     generate: true
     image_path: assets/icon/icon.png
