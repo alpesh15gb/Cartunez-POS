@@ -551,10 +551,14 @@ class _TableLine extends StatelessWidget {
 
 /// Sticky payment dock: totals, discount, big total and the Pay buttons.
 class PaymentDock extends StatelessWidget {
-  const PaymentDock({super.key, this.onDone});
+  const PaymentDock({super.key, this.onDone, this.dense = false});
 
   /// Called after a completed or parked sale (the phone sheet closes itself).
   final VoidCallback? onDone;
+
+  /// The phone cart sheet: the tightest layout, so the cart lines above it
+  /// keep most of the screen. Same totals and actions, smaller buttons.
+  final bool dense;
 
   @override
   Widget build(BuildContext context) {
@@ -573,7 +577,7 @@ class PaymentDock extends StatelessWidget {
         final shell = shellOf(context);
         // Short windows (laptop browsers, landscape tablets) fold subtotal and
         // tax into the total and tighten the buttons so cart lines stay visible.
-        final compact = MediaQuery.sizeOf(context).height < 760;
+        final compact = dense || MediaQuery.sizeOf(context).height < 760;
         Future<void> run(Future<void> Function() action) async {
           final before = app.cart['transactionId'];
           await action();
@@ -601,7 +605,7 @@ class PaymentDock extends StatelessWidget {
                       ]);
                 final button = FilledButton(
                   style: FilledButton.styleFrom(
-                    minimumSize: Size(0, compact ? 48 : 54),
+                    minimumSize: Size(0, dense ? 44 : compact ? 48 : 54),
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     backgroundColor: Brand.pay,
                     foregroundColor: Colors.white,
@@ -614,10 +618,11 @@ class PaymentDock extends StatelessWidget {
                 );
                 return hasHint ? button : Tooltip(message: 'Pay & print ($key)', child: button);
               }
-              // Tender tiles: icon over the label, coloured by tender.
+              // Tender tiles: icon over the label, coloured by tender. The phone
+              // sheet sets them side by side on one short row.
               return OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  minimumSize: Size(0, compact ? 48 : 56),
+                  minimumSize: Size(0, dense ? 42 : compact ? 48 : 56),
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                   backgroundColor: scheme.surface,
                   foregroundColor: scheme.onSurface,
@@ -626,11 +631,19 @@ class PaymentDock extends StatelessWidget {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Tokens.rMd)),
                 ),
                 onPressed: onPressed,
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(icon, size: 20, color: onPressed == null ? null : (color ?? scheme.onSurfaceVariant)),
-                  const SizedBox(height: 2),
-                  Row(mainAxisSize: MainAxisSize.min, children: [Flexible(child: text), if (hasHint) KeyCap(key)]),
-                ]),
+                child: dense
+                    ? Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (constraints.maxWidth >= 112) ...[
+                          Icon(icon, size: 18, color: onPressed == null ? null : (color ?? scheme.onSurfaceVariant)),
+                          const SizedBox(width: 6),
+                        ],
+                        Flexible(child: text),
+                      ])
+                    : Column(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(icon, size: 20, color: onPressed == null ? null : (color ?? scheme.onSurfaceVariant)),
+                        const SizedBox(height: 2),
+                        Row(mainAxisSize: MainAxisSize.min, children: [Flexible(child: text), if (hasHint) KeyCap(key)]),
+                      ]),
               );
             });
 
@@ -650,10 +663,10 @@ class PaymentDock extends StatelessWidget {
             : [
                 '${app.cartState.units} ${app.cartState.units == 1 ? 'item' : 'items'}',
                 if (compact && !app.noTax) '$taxName ${app.money(bill?.tax ?? 0)}',
-              ].join(' · ');
+              ].join(dense ? '\n' : ' · ');
 
         return Container(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+          padding: EdgeInsets.fromLTRB(16, dense ? 6 : 10, 16, dense ? 10 : 14),
           decoration: BoxDecoration(
             color: scheme.surface,
             border: Border(top: BorderSide(color: scheme.outlineVariant)),
@@ -702,7 +715,7 @@ class PaymentDock extends StatelessWidget {
                     child: Text(app.money(exchange ? netTotal.abs() : (bill?.total ?? 0)),
                         key: const ValueKey('dock-total'),
                         style: TextStyle(
-                          fontSize: compact ? 30 : 34,
+                          fontSize: dense ? 28 : compact ? 30 : 34,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -1.2,
                           height: 1.05,
@@ -713,7 +726,7 @@ class PaymentDock extends StatelessWidget {
                 ),
               ]),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: dense ? 4 : 8),
             Row(children: [
               Expanded(child: pay('Exact cash', 'F9', Icons.payments_outlined, () => expressCash(context),
                   color: dark ? const Color(0xFF7EE2A6) : Brand.pay, tint: dark ? Brand.pay.withValues(alpha: 0.22) : Brand.payTint)),
@@ -725,41 +738,73 @@ class PaymentDock extends StatelessWidget {
               ],
               Expanded(child: pay('Split', 'F10', Icons.call_split, () => startCheckout(context, split: true))),
             ]),
-            SizedBox(height: compact ? 8 : 10),
+            SizedBox(height: dense ? 6 : compact ? 8 : 10),
             // Secondary bill actions, then the one primary action full-width at
             // the bottom where the thumb rests and the eye lands last.
-            Row(children: [
-              Expanded(
-                child: Tooltip(
-                  message: exchange ? 'Complete or remove the exchange instead of holding' : 'Hold this bill',
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46), padding: const EdgeInsets.symmetric(horizontal: 10), side: BorderSide(color: scheme.outlineVariant), foregroundColor: scheme.onSurface),
-                    onPressed: lines.isEmpty || exchange || !app.online ? null : () => run(() => parkWithPrompt(context)),
-                    child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.pause, size: 18), SizedBox(width: 6), Text('Hold'), SizedBox(width: 6), KeyCap('F4')]),
+            ...() {
+              final holdTip = exchange ? 'Complete or remove the exchange instead of holding' : 'Hold this bill';
+              final onHold = lines.isEmpty || exchange || !app.online ? null : () => run(() => parkWithPrompt(context));
+              final onRecall = shell == null ? null : () => showParked(context, shell);
+              final payButton = pay('Pay & print', payPrintShortcut, Icons.print_outlined, () => startCheckout(context, print: true), primary: true);
+              Widget recallBadge(Widget child) => Badge(
+                    isLabelVisible: counterHolds(app).isNotEmpty,
+                    label: Text('${counterHolds(app).length}'),
+                    child: child,
+                  );
+              if (dense) {
+                // Phone sheet: Hold and Recall sit as small tiles beside the
+                // primary button, saving a whole row for the cart lines.
+                final tile = OutlinedButton.styleFrom(
+                  minimumSize: const Size(60, 50),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  side: BorderSide(color: scheme.outlineVariant),
+                  foregroundColor: scheme.onSurface,
+                  textStyle: const TextStyle(fontFamily: appFont, fontSize: 12, fontWeight: FontWeight.w600),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Tokens.rMd)),
+                );
+                Widget small(IconData icon, String label) => Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 18), const SizedBox(height: 2), Text(label)]);
+                return <Widget>[
+                  SizedBox(
+                    height: 50,
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Tooltip(message: holdTip, child: OutlinedButton(style: tile, onPressed: onHold, child: small(Icons.pause, 'Hold'))),
+                      const SizedBox(width: 8),
+                      recallBadge(Tooltip(message: 'Recall a held bill', child: OutlinedButton(style: tile, onPressed: onRecall, child: small(Icons.history, 'Recall')))),
+                      const SizedBox(width: 8),
+                      Expanded(child: payButton),
+                    ]),
                   ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Badge(
-                  isLabelVisible: counterHolds(app).isNotEmpty,
-                  label: Text('${counterHolds(app).length}'),
-                  child: Tooltip(
-                    message: 'Recall a held bill',
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46), padding: const EdgeInsets.symmetric(horizontal: 10), side: BorderSide(color: scheme.outlineVariant), foregroundColor: scheme.onSurface),
-                      onPressed: shell == null ? null : () => showParked(context, shell),
-                      child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.history, size: 18), SizedBox(width: 6), Text('Recall'), SizedBox(width: 6), KeyCap('F5')]),
+                ];
+              }
+              final side = OutlinedButton.styleFrom(minimumSize: const Size(0, 46), padding: const EdgeInsets.symmetric(horizontal: 10), side: BorderSide(color: scheme.outlineVariant), foregroundColor: scheme.onSurface);
+              return <Widget>[
+                Row(children: [
+                  Expanded(
+                    child: Tooltip(
+                      message: holdTip,
+                      child: OutlinedButton(
+                        style: side,
+                        onPressed: onHold,
+                        child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.pause, size: 18), SizedBox(width: 6), Text('Hold'), SizedBox(width: 6), KeyCap('F4')]),
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ]),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: compact ? 52 : 60,
-              child: pay('Pay & print', payPrintShortcut, Icons.print_outlined, () => startCheckout(context, print: true), primary: true),
-            ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: recallBadge(Tooltip(
+                      message: 'Recall a held bill',
+                      child: OutlinedButton(
+                        style: side,
+                        onPressed: onRecall,
+                        child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.history, size: 18), SizedBox(width: 6), Text('Recall'), SizedBox(width: 6), KeyCap('F5')]),
+                      ),
+                    )),
+                  ),
+                ]),
+                const SizedBox(height: 8),
+                SizedBox(height: compact ? 52 : 60, child: payButton),
+              ];
+            }(),
           ]),
         );
       },
@@ -1014,8 +1059,8 @@ Future<void> openPhoneCart(BuildContext context) {
 
       return scoped(DraggableScrollableSheet(
         expand: false,
-        // Short screens open the sheet nearly full height so lines stay visible.
-        initialChildSize: MediaQuery.sizeOf(context).height < 760 ? 0.95 : 0.85,
+        // Opens nearly full height so the cart lines get room above the dock.
+        initialChildSize: 0.95,
         minChildSize: 0.4,
         maxChildSize: 0.95,
         builder: (context, scroll) => Material(
@@ -1083,7 +1128,7 @@ Future<void> openPhoneCart(BuildContext context) {
               ),
             ),
             const ExchangeReturnsPanel(),
-            PaymentDock(onDone: () {
+            PaymentDock(dense: true, onDone: () {
               if (Navigator.of(sheet).canPop()) Navigator.pop(sheet);
             }),
           ]),
