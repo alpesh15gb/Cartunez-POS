@@ -41,6 +41,11 @@ jobs:
       version: ${{ steps.build.outputs.version }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      # flutter-action unpacks the SDK with unzip, which the windows-2025 image lacks.
+      - name: Install unzip
+        run: |
+          if (Get-Command unzip -ErrorAction SilentlyContinue) { Write-Host 'unzip already installed' } else { choco install unzip --no-progress -y; if ($LASTEXITCODE -ne 0) { throw 'unzip install failed' } }
+          unzip -v | Select-Object -First 1
       - uses: subosito/flutter-action@1508160852fb97248640997f7cfb38da241df0ba # v2.9.1
         with:
           channel: stable
