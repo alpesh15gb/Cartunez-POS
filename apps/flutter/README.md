@@ -119,6 +119,13 @@ clears the old offline cache, unregisters itself and reloads the tab onto this a
 
 ## Windows installer
 
+GitHub builds the installer for every commit on `main` that changes the app (workflow
+`.github/workflows/windows.yml`) and publishes it on the repository's Releases page as
+`windows-<version>-<commit>`. Download `CartunezPOS-Setup-<version>.exe` from the newest release
+(Releases › Latest). Pull requests that change the Windows packaging also build it, as a run artifact.
+
+To build it on a Windows PC instead:
+
 Needs Inno Setup 6 (`winget install JRSoftware.InnoSetup`). From `apps/flutter`:
 
 ```
