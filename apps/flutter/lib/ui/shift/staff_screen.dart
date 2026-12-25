@@ -5,6 +5,7 @@ import '../../core/billing.dart';
 import '../../main.dart';
 import '../screens/settings.dart' show editUser;
 import '../widgets.dart';
+import '../widgets/action_banner.dart';
 import 'pin_counter.dart';
 
 /// Whether the signed-in person may set [user]'s PIN.
@@ -42,12 +43,11 @@ class _StaffScreenState extends State<StaffScreen> {
     final app = context.app;
     final here = counter != null && counter!['organizationId'] == app.session?.organizationId;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Card(
-        child: ListTile(
-          leading: const Icon(Icons.dialpad),
-          title: Text(here ? 'PIN sign-in is on for this counter (${counter!['deviceName']})' : 'PIN sign-in is off for this counter'),
-          subtitle: const Text('Counter staff tap their name and enter a PIN. Lock the counter with Switch user (Ctrl+L or F11).'),
-          trailing: !app.isManager
+      ActionBanner(
+          icon: Icons.dialpad,
+          title: here ? 'PIN sign-in is on for this counter (${counter!['deviceName']})' : 'PIN sign-in is off for this counter',
+          subtitle: 'Counter staff tap their name and enter a PIN. Lock the counter with Switch user (Ctrl+L or F11).',
+          action: !app.isManager
               ? null
               : here
                   ? OutlinedButton(
@@ -64,7 +64,6 @@ class _StaffScreenState extends State<StaffScreen> {
                             }
                           : null,
                       child: const Text('Turn on')),
-        ),
       ),
       const SizedBox(height: 12),
       if (app.isOwner)

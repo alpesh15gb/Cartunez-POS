@@ -34,10 +34,11 @@ class BillsScreen extends StatelessWidget {
           ]),
           DataList(
             rows: rows,
-            empty: 'No supplier bills yet. When goods arrive, enter the bill and photograph the supplier\'s note.',
-            emptyAction: q.isEmpty
-                ? FilledButton.icon(onPressed: () => enterBill(context), icon: const Icon(Icons.add), label: const Text('Enter supplier bill'))
-                : null,
+            // The toolbar above already has Enter supplier bill, so the empty
+            // list only explains; a second identical button read as two steps.
+            empty: q.isEmpty
+                ? 'No supplier bills yet. When goods arrive, use Enter supplier bill and photograph the supplier\'s note.'
+                : 'No supplier bills match this search.',
             onTap: (b) => showBill(context, b),
             actionWidth: 60,
             columns: [

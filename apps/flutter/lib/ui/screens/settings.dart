@@ -5,6 +5,7 @@ import '../../main.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../widgets/action_banner.dart';
 import '../counter/counter_settings.dart'; // WS-A
 import '../counter/pending_payment.dart'; // QA #8
 import 'labels.dart';
@@ -94,14 +95,13 @@ class SettingsScreen extends StatelessWidget {
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (app.isOwner && incomplete)
-        Card(
+        ActionBanner(
           color: Theme.of(context).colorScheme.primaryContainer,
-          child: ListTile(
-            leading: Icon(Icons.storefront, color: Theme.of(context).colorScheme.onPrimaryContainer),
-            title: const Text('Finish setting up your shop'),
-            subtitle: const Text('Add the legal business name and address. They are printed on every receipt.'),
-            trailing: FilledButton(onPressed: () => editBusiness(context), child: const Text('Add details')),
-          ),
+          foreground: Theme.of(context).colorScheme.onPrimaryContainer,
+          icon: Icons.storefront,
+          title: 'Finish setting up your shop',
+          subtitle: 'Add the legal business name and address. They are printed on every receipt.',
+          action: FilledButton(onPressed: () => editBusiness(context), child: const Text('Add details')),
         ),
       const SizedBox(height: 12),
       // QA #4: the cards reflow into as many columns as fit at
