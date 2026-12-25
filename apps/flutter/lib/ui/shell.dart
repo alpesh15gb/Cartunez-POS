@@ -663,7 +663,9 @@ class _PhoneNav extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             boxShadow: const [BoxShadow(color: Color(0x2917181C), blurRadius: 10, offset: Offset(0, 4))],
           ),
-          child: const Icon(Icons.point_of_sale, color: Colors.white, size: 21),
+          // The icon takes the matching "on" colour so it stays visible in the
+          // dark look too, where onSurface is a light fill.
+          child: Icon(Icons.point_of_sale, color: selected ? scheme.onPrimary : scheme.surface, size: 21),
         );
       }
       final data = ws.root == '/catalog' ? Icons.qr_code_scanner : (selected ? (_filled[ws.root] ?? ws.icon) : ws.icon);

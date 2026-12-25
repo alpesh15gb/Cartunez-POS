@@ -39,6 +39,9 @@ void main() {
       await _font(family, ['$fonts/roboto-regular.ttf', '$fonts/roboto-medium.ttf', '$fonts/roboto-bold.ttf', '$fonts/roboto-black.ttf']);
     }
     await _font('MaterialIcons', ['$fonts/materialicons-regular.otf']);
+    // The app's own fonts, so text renders instead of placeholder boxes.
+    await _font('Inter', [for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) 'assets/fonts/Inter-$w.ttf']);
+    await _font('CartunezSans', [for (final w in ['Regular', 'Medium', 'Bold']) 'assets/fonts/Roboto-$w.ttf']);
   });
 
   for (final (name, size) in [

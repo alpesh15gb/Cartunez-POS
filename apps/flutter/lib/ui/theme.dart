@@ -263,7 +263,10 @@ ThemeData buildTheme([Appearance appearance = Appearance.light]) {
       selectedColor: dark ? p.selection : p.ink,
       secondarySelectedColor: dark ? p.selection : p.ink,
       checkmarkColor: dark ? p.onSelection : Colors.white,
-      labelStyle: TextStyle(fontFamily: appFont, fontWeight: FontWeight.w600, fontSize: 13, color: p.ink),
+      // A WidgetStateColor, because a selected FilterChip ignores
+      // secondaryLabelStyle and would otherwise draw ink text on the ink fill.
+      labelStyle: TextStyle(fontFamily: appFont, fontWeight: FontWeight.w600, fontSize: 13,
+          color: WidgetStateColor.resolveWith((s) => s.contains(WidgetState.selected) ? (dark ? p.onSelection : Colors.white) : p.ink)),
       secondaryLabelStyle: TextStyle(fontFamily: appFont, fontWeight: FontWeight.w600, fontSize: 13, color: dark ? p.onSelection : Colors.white),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
     ),
