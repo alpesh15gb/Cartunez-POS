@@ -25,6 +25,8 @@ class _PartsScreenState extends State<PartsScreen> {
   /// Online only filter: 'all', 'shop' (shop stock) or 'online' (website only).
   String _kind = 'shop';
   bool _lowOnly = false;
+  /// Category filter; null shows every category.
+  String? _category;
   int _phoneShown = 100;
   int _lastPhoneTotal = -1;
 
@@ -48,7 +50,12 @@ class _PartsScreenState extends State<PartsScreen> {
                   ...(p['interchanges'] as List? ?? []),
                 ].any((v) => normalize(v).contains(q)))
             .toList();
-        final kindMatches = matches.where((p) => kind == 'all' || (kind == 'online') == isOnlineOnly(p)).toList();
+        final categories = {for (final p in app.products) '${p['category'] ?? ''}'.trim()}.where((c) => c.isNotEmpty).toList()..sort();
+        final category = categories.contains(_category) ? _category : null;
+        final kindMatches = matches
+            .where((p) => kind == 'all' || (kind == 'online') == isOnlineOnly(p))
+            .where((p) => category == null || '${p['category'] ?? ''}'.trim() == category)
+            .toList();
         final lowCount = kindMatches.where((p) => p['type'] != 'service' && !isOnlineOnly(p) && app.available('${p['id']}') <= (p['reorderLevel'] ?? 0)).length;
         final rows = _lowOnly && kind != 'online'
             ? kindMatches.where((p) => p['type'] != 'service' && !isOnlineOnly(p) && app.available('${p['id']}') <= (p['reorderLevel'] ?? 0)).toList()
@@ -56,33 +63,85 @@ class _PartsScreenState extends State<PartsScreen> {
         // Online-only parts have no shelf, so they need no labels.
         final labelRows = rows.where((p) => p['type'] != 'service' && !isOnlineOnly(p)).toList();
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Toolbar([
-            if (app.canStock) ...[
-              FilledButton.icon(onPressed: () => editProduct(context, const {}), icon: const Icon(Icons.add), label: const Text('Add part')),
-              OutlinedButton.icon(
-                onPressed: () => editProduct(context, const {'type': 'service', 'universal': true}),
-                icon: const Icon(Icons.build_outlined, size: 18),
-                label: const Text('Add service'),
-              ),
-              OutlinedButton.icon(onPressed: () => shell.open('import'), icon: const Icon(Icons.upload_file), label: const Text('Import parts')),
-              if (app.isManager && app.list('removedProducts').isNotEmpty)
-                OutlinedButton(onPressed: () => restorePart(context), child: const Text('Restore part')),
-              OutlinedButton(onPressed: app.stockParts.isEmpty || app.bins.isEmpty ? null : () => stockOperation(context, 'adjust'), child: const Text('Adjust stock')),
-              OutlinedButton(onPressed: () => shell.open('counts'),
-                  child: Text(app.list('stockCounts').isEmpty ? 'Stock counts' : 'Stock counts (${app.list('stockCounts').length} open)')),
-              if (q.isNotEmpty && labelRows.isNotEmpty)
-                OutlinedButton.icon(
-                  onPressed: () => printLabels(context, [for (final p in labelRows) productLabel(context.appRead, p)]),
-                  icon: const Icon(Icons.print_outlined, size: 18),
-                  label: Text('Print ${labelRows.length} ${labelRows.length == 1 ? 'label' : 'labels'}'),
+          LayoutBuilder(builder: (context, c) {
+            final printLabelRows = q.isNotEmpty && labelRows.isNotEmpty
+                ? () => printLabels(context, [for (final p in labelRows) productLabel(context.appRead, p)])
+                : null;
+            final printLabelText = 'Print ${labelRows.length} ${labelRows.length == 1 ? 'label' : 'labels'}';
+            final countsText = app.list('stockCounts').isEmpty ? 'Stock counts' : 'Stock counts (${app.list('stockCounts').length} open)';
+            final adjust = app.stockParts.isEmpty || app.bins.isEmpty ? null : () => stockOperation(context, 'adjust');
+            final restore = app.isManager && app.list('removedProducts').isNotEmpty ? () => restorePart(context) : null;
+            // Phones: the two everyday actions stay as buttons and the rest sit
+            // behind Stock tools (not "More", which the bottom bar already uses), so the parts list starts near the top of the screen.
+            if (c.maxWidth < 600 && app.canStock) {
+              return Toolbar([
+                FilledButton.icon(onPressed: () => editProduct(context, const {}), icon: const Icon(Icons.add), label: const Text('Add part')),
+                OutlinedButton(onPressed: adjust, child: const Text('Adjust stock')),
+                MenuAnchor(
+                  key: const ValueKey('parts-more'),
+                  builder: (context, menu, _) => OutlinedButton.icon(
+                    onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+                    icon: const Icon(Icons.more_horiz, size: 18),
+                    label: const Text('Stock tools'),
+                  ),
+                  menuChildren: [
+                    MenuItemButton(
+                      leadingIcon: const Icon(Icons.build_outlined, size: 20),
+                      onPressed: () => editProduct(context, const {'type': 'service', 'universal': true}),
+                      child: const Text('Add service'),
+                    ),
+                    MenuItemButton(leadingIcon: const Icon(Icons.upload_file, size: 20), onPressed: () => shell.open('import'), child: const Text('Import parts')),
+                    MenuItemButton(leadingIcon: const Icon(Icons.fact_check_outlined, size: 20), onPressed: () => shell.open('counts'), child: Text(countsText)),
+                    MenuItemButton(leadingIcon: const Icon(Icons.qr_code_2, size: 20), onPressed: () => shell.open('labels'), child: const Text('Labels')),
+                    if (printLabelRows != null)
+                      MenuItemButton(leadingIcon: const Icon(Icons.print_outlined, size: 20), onPressed: printLabelRows, child: Text(printLabelText)),
+                    if (restore != null)
+                      MenuItemButton(leadingIcon: const Icon(Icons.restore, size: 20), onPressed: restore, child: const Text('Restore part')),
+                  ],
                 ),
-            ],
-            OutlinedButton.icon(onPressed: () => shell.open('labels'), icon: const Icon(Icons.qr_code_2, size: 18), label: const Text('Labels')),
-          ]),
-          if (anyOnlineOnly || lowCount > 0 || _lowOnly)
+              ]);
+            }
+            return Toolbar([
+              if (app.canStock) ...[
+                FilledButton.icon(onPressed: () => editProduct(context, const {}), icon: const Icon(Icons.add), label: const Text('Add part')),
+                OutlinedButton.icon(
+                  onPressed: () => editProduct(context, const {'type': 'service', 'universal': true}),
+                  icon: const Icon(Icons.build_outlined, size: 18),
+                  label: const Text('Add service'),
+                ),
+                OutlinedButton.icon(onPressed: () => shell.open('import'), icon: const Icon(Icons.upload_file), label: const Text('Import parts')),
+                if (restore != null) OutlinedButton(onPressed: restore, child: const Text('Restore part')),
+                OutlinedButton(onPressed: adjust, child: const Text('Adjust stock')),
+                OutlinedButton(onPressed: () => shell.open('counts'), child: Text(countsText)),
+                if (printLabelRows != null)
+                  OutlinedButton.icon(onPressed: printLabelRows, icon: const Icon(Icons.print_outlined, size: 18), label: Text(printLabelText)),
+              ],
+              OutlinedButton.icon(onPressed: () => shell.open('labels'), icon: const Icon(Icons.qr_code_2, size: 18), label: const Text('Labels')),
+            ]);
+          }),
+          if (anyOnlineOnly || lowCount > 0 || _lowOnly || categories.length > 1)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Wrap(spacing: 8, runSpacing: 4, children: [
+                if (categories.length > 1)
+                  MenuAnchor(
+                    key: const ValueKey('parts-category'),
+                    builder: (context, menu, _) => FilterChip(
+                      avatar: const Icon(Icons.category_outlined, size: 18),
+                      label: Text(category ?? 'All categories'),
+                      selected: category != null,
+                      showCheckmark: false,
+                      onSelected: (_) => menu.isOpen ? menu.close() : menu.open(),
+                    ),
+                    menuChildren: [
+                      for (final c in [null, ...categories])
+                        MenuItemButton(
+                          leadingIcon: Icon(c == category ? Icons.check : null, size: 18),
+                          onPressed: () => setState(() => _category = c),
+                          child: Text(c ?? 'All categories'),
+                        ),
+                    ],
+                  ),
                 if (anyOnlineOnly)
                   for (final (key, label) in const [('shop', 'Shop stock'), ('online', 'Online only'), ('all', 'All parts')])
                     ChoiceChip(label: Text(label), selected: kind == key, onSelected: (_) => setState(() => _kind = key)),
@@ -100,7 +159,7 @@ class _PartsScreenState extends State<PartsScreen> {
             final websiteMatch = kind == 'shop' && rows.isEmpty && q.isNotEmpty && matches.any(isOnlineOnly);
             final empty = websiteMatch
                 ? 'This search matches website-only items.'
-                : q.isNotEmpty ? 'No part matches.' : switch (kind) {
+                : q.isNotEmpty ? 'No part matches.' : category != null ? 'No parts in $category.' : switch (kind) {
                     'online' => 'No website-only parts.',
                     'shop' => 'No shop parts yet. Add your first part.',
                     _ => 'No parts yet. Add your first part.',
@@ -162,7 +221,7 @@ class _PartsScreenState extends State<PartsScreen> {
               actions: app.canStock
                   ? (p) => [
                         // 36px buttons keep the row near 50px high.
-                        if (!isOnlineOnly(p)) SizedBox(height: 36, width: 40, child: IconButton(tooltip: 'Print label', padding: EdgeInsets.zero,
+                        if (!isOnlineOnly(p) && p['type'] != 'service') SizedBox(height: 36, width: 40, child: IconButton(tooltip: 'Print label', padding: EdgeInsets.zero,
                             onPressed: () => printLabels(context, [productLabel(context.appRead, p)]), icon: const Icon(Icons.qr_code_2))),
                         SizedBox(height: 36, width: 40, child: _PartMenu(part: p)),
                       ]
@@ -227,8 +286,8 @@ class _PartMenu extends StatelessWidget {
       },
       itemBuilder: (_) => [
         const PopupMenuItem(value: 'edit', child: ListTile(leading: Icon(Icons.edit_outlined), title: Text('Edit part'), contentPadding: EdgeInsets.zero)),
-        const PopupMenuItem(value: 'photos', child: ListTile(leading: Icon(Icons.photo_library_outlined), title: Text('Photos'), contentPadding: EdgeInsets.zero)),
-        if (!isOnlineOnly(part)) const PopupMenuItem(value: 'label', child: ListTile(leading: Icon(Icons.qr_code_2), title: Text('Print label'), contentPadding: EdgeInsets.zero)),
+        if (part['type'] != 'service') const PopupMenuItem(value: 'photos', child: ListTile(leading: Icon(Icons.photo_library_outlined), title: Text('Photos'), contentPadding: EdgeInsets.zero)),
+        if (!isOnlineOnly(part) && part['type'] != 'service') const PopupMenuItem(value: 'label', child: ListTile(leading: Icon(Icons.qr_code_2), title: Text('Print label'), contentPadding: EdgeInsets.zero)),
         if (app.isManager) ...[
           const PopupMenuDivider(),
           const PopupMenuItem(value: 'remove', child: ListTile(leading: Icon(Icons.delete_outline), title: Text('Remove part'), contentPadding: EdgeInsets.zero)),
@@ -260,8 +319,12 @@ class _PartTile extends StatelessWidget {
             ]),
             const SizedBox(height: 2),
             Row(children: [
-              Flexible(child: Text('${part['sku']} · Stock ', maxLines: 1, overflow: TextOverflow.ellipsis, style: small)),
-              _StockText(part: part),
+              if (part['type'] == 'service')
+                Flexible(child: Text('${part['sku']} · Service', maxLines: 1, overflow: TextOverflow.ellipsis, style: small))
+              else ...[
+                Flexible(child: Text('${part['sku']} · Stock ', maxLines: 1, overflow: TextOverflow.ellipsis, style: small)),
+                _StockText(part: part),
+              ],
             ]),
           ])),
           const SizedBox(width: 8),
@@ -325,9 +388,8 @@ Future<void> editProduct(BuildContext context, Json product, {void Function(Json
         FieldSpec('onlineOnly', 'Online only (sold on the website, not at the counter)',
             kind: FieldKind.toggle,
             value: product['onlineOnly'] == true,
-            help: 'For parts you do not keep in the shop: listed only on shop.cartunez.in and ordered from the supplier '
-                'when a customer buys one. The website always shows it as available. It never counts as shop stock '
-                'and is hidden from Counter, stock counts and reorder alerts.'),
+            // A short note: the full explanation pushed the form down on phones.
+            help: 'Listed on shop.cartunez.in and ordered from the supplier when sold. Not shop stock, so hidden from Counter.'),
       FieldSpec('sku', product['id'] == null ? 'SKU / item code (optional)' : 'SKU / item code', value: product['sku'], required: product['id'] != null,
           help: product['id'] == null ? 'Leave blank to create one automatically.' : null),
       if (product['id'] != null && app.isManager)
@@ -757,7 +819,8 @@ class WarrantyScreen extends StatelessWidget {
         ),
       DataList(
         rows: app.list('warrantyClaims'),
-        empty: claimable.isEmpty ? 'No claims. Record a return with the warranty condition first.' : 'No claims yet.',
+        // The line above the list already says what a new claim needs.
+        empty: 'No claims yet.',
         columns: [
           Col('Return', (c) => Text('${app.list('returns').where((r) => r['id'] == c['returnId']).firstOrNull?['number'] ?? c['returnId']}')),
           Col('Supplier', (c) => Text('${app.list('suppliers').where((s) => s['id'] == c['supplierId']).firstOrNull?['name'] ?? '—'}')),

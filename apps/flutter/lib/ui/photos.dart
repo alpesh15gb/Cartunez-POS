@@ -182,7 +182,8 @@ class _PendingPartPhotosState extends State<PendingPartPhotos> {
         OutlinedButton.icon(
           onPressed: busy || widget.photos.length >= 8 ? null : () => _get(false),
           icon: const Icon(Icons.add_photo_alternate_outlined),
-          label: Text(canUseCamera ? 'From gallery' : 'Add photos'),
+          // "Gallery" keeps both buttons on one row in a phone-width dialog.
+          label: Text(canUseCamera ? 'Gallery' : 'Add photos'),
         ),
         if (busy) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
       ]),
