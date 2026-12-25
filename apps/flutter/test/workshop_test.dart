@@ -203,10 +203,10 @@ void main() {
     expect(find.text('Bill job (invoice)'), findsOneWidget);
     expect(find.text('Move to ready'), findsOneWidget);
 
-    // Back to the board: no dead end.
-    await tester.ensureVisible(find.text('Job board'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Job board'));
+    // Back to the board: no dead end. On a phone that is the top bar's arrow,
+    // with no second "Job board" link in the page.
+    expect(find.text('Job board'), findsNothing);
+    await tester.tap(find.byTooltip('Back to job cards'));
     await tester.pumpAndSettle();
     expect(find.byType(JobBoard), findsOneWidget);
     expect(tester.takeException(), isNull);

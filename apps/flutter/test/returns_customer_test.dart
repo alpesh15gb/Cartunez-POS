@@ -403,9 +403,11 @@ void main() {
     expect(find.text('Maruti Swift 2022'), findsOneWidget);
     expect(find.text('Bills still due'), findsOneWidget);
     expect(find.text('1 days'), findsOneWidget);
-    for (final action in ['Collect payment', 'Take advance', 'WhatsApp reminder', 'Set credit limit', 'All customers']) {
+    for (final action in ['Collect payment', 'Take advance', 'WhatsApp reminder', 'Set credit limit']) {
       expect(find.text(action), findsOneWidget, reason: action);
     }
+    // On a phone the page's top bar has the back arrow; no second link here.
+    expect(find.text('All customers'), findsNothing);
     expect(find.text('Give back advance'), findsNothing);
     expect(tester.takeException(), isNull);
     // The reminder link carries the amount due.

@@ -67,8 +67,10 @@ class HomeScreen extends StatelessWidget {
           final tileWidth = (c.maxWidth - 12 * (columns - 1)) / columns;
           return Wrap(spacing: 12, runSpacing: 12, children: [
             for (final ws in sections)
-              SizedBox(
-                width: tileWidth,
+              ConstrainedBox(
+                // One width and at least one height for every tile, so a row
+                // lines up whether its description takes one line or two.
+                constraints: BoxConstraints.tightFor(width: tileWidth).copyWith(minHeight: 92),
                 child: ModuleTile(
                   key: ValueKey('home-tile-${ws.root}'),
                   title: navLabel(ws, app) == 'Reports' && ws.root == '/shift' ? ws.labelFor(app) : ws.label,
@@ -196,9 +198,12 @@ class SessionCard extends StatelessWidget {
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: shift == null ? scheme.onSurface : Brand.payDeep)),
               ]),
             ),
-            const Spacer(),
-            Flexible(
-              child: Text('Business date ${formatDay(app.businessTime(DateTime.now()))}',
+            const SizedBox(width: 12),
+            // At the right edge on every width; phones drop the word "Business"
+            // so the date itself is never cut off.
+            Expanded(
+              child: Text(
+                  '${MediaQuery.sizeOf(context).width < 480 ? 'Date' : 'Business date'} ${formatDay(app.businessTime(DateTime.now()))}',
                   maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: Theme.of(context).textTheme.bodySmall),
             ),
           ]),
@@ -248,6 +253,11 @@ class _QuickActions extends StatelessWidget {
       ('Estimates', Icons.request_quote_outlined, () => context.go('/orders/estimates')),
     ];
     final scheme = Theme.of(context).colorScheme;
+    // The everyday job stands out. Ink black reads on the light look; on the
+    // dark look it would match the other tiles, so it turns the pay green.
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final lead = dark ? Brand.payDeep : Brand.ink;
+    final leadIcon = dark ? Colors.white.withValues(alpha: 0.18) : Brand.pay;
     return LayoutBuilder(builder: (context, c) {
       final columns = c.maxWidth >= 900 ? 6 : c.maxWidth >= 560 ? 3 : 2;
       final w = (c.maxWidth - 10 * (columns - 1)) / columns;
@@ -258,7 +268,7 @@ class _QuickActions extends StatelessWidget {
             height: 100,
             child: Material(
               // The everyday job stands out; the rest stay quiet.
-              color: i == 0 ? Brand.ink : scheme.surface,
+              color: i == 0 ? lead : scheme.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(Tokens.rLg),
                 side: i == 0 ? BorderSide.none : BorderSide(color: scheme.outlineVariant),
@@ -274,7 +284,7 @@ class _QuickActions extends StatelessWidget {
                       width: 32,
                       height: 32,
                       decoration: BoxDecoration(
-                        color: i == 0 ? Brand.pay : scheme.surfaceContainerHigh,
+                        color: i == 0 ? leadIcon : scheme.surfaceContainerHigh,
                         borderRadius: BorderRadius.circular(Tokens.rSm + 2),
                       ),
                       child: Icon(icon, color: i == 0 ? Colors.white : scheme.onSurface, size: 19),
