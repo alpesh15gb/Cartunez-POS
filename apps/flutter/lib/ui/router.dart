@@ -119,18 +119,53 @@ class AppGate extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.app;
     if (app.startupProblem != null) {
+      final theme = Theme.of(context);
       return Scaffold(
-        body: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(app.startupProblem!, textAlign: TextAlign.center),
-            TextButton(onPressed: app.init, child: const Text('Retry')),
-          ]),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const BrandLogo(height: 80),
+                  const SizedBox(height: 28),
+                  Icon(Icons.cloud_off_outlined, size: 32, color: theme.colorScheme.error),
+                  const SizedBox(height: 12),
+                  Text("Cartunez POS couldn't start", textAlign: TextAlign.center,
+                      style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  Text(app.startupProblem!, textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                  const SizedBox(height: 20),
+                  FilledButton.icon(onPressed: app.init, icon: const Icon(Icons.refresh), label: const Text('Retry')),
+                ]),
+              ),
+            ),
+          ),
         ),
       );
     }
-    // Not ready yet, or signed out and about to move to /login.
+    // Not ready yet, or signed out and about to move to /login. On the web
+    // this follows the page's own splash, so it shows the same logo and bar
+    // rather than a bare spinner on white.
     if (!app.ready || (app.session == null && child is! LoginScreen)) {
-      return const Scaffold(key: ValueKey('loading'), body: Center(child: CircularProgressIndicator()));
+      return Scaffold(
+        key: const ValueKey('loading'),
+        body: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const BrandLogo(height: 112),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: 140,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: const LinearProgressIndicator(minHeight: 3, semanticsLabel: 'Opening Cartunez POS'),
+              ),
+            ),
+          ]),
+        ),
+      );
     }
     return child;
   }

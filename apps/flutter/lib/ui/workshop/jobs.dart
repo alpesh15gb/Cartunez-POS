@@ -459,7 +459,9 @@ class _JobCardState extends State<JobCard> {
     };
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        TextButton.icon(onPressed: () => context.go('/orders/jobs'), icon: const Icon(Icons.arrow_back), label: const Text('Job board')),
+        // Phones already show a back arrow to Job cards in the page's top bar.
+        if (MediaQuery.sizeOf(context).width >= 600)
+          TextButton.icon(onPressed: () => context.go('/orders/jobs'), icon: const Icon(Icons.arrow_back), label: const Text('Job board')),
         Text('Job ${job['number']}', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.4)),
         StatusChip(jobStatusLabel(status)),
       ]),

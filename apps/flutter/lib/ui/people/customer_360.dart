@@ -57,7 +57,10 @@ class _Customer360PageState extends State<Customer360Page> {
 class _Back extends StatelessWidget {
   const _Back();
   @override
-  Widget build(BuildContext context) => Align(
+  Widget build(BuildContext context) => DeviceLayout.of(context) == DeviceLayout.phone
+      // Phones already show a back arrow to Customers in the page's top bar.
+      ? const SizedBox.shrink()
+      : Align(
         alignment: Alignment.centerLeft,
         child: TextButton.icon(
           onPressed: () => ShellScope.of(context).open('/people/customers'),

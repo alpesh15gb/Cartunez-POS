@@ -17,7 +17,11 @@ class _LoginScreenState extends State<LoginScreen> {
   late final TextEditingController _api, _org, _branch;
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _passwordFocus = FocusNode();
   bool _busy = false;
+
+  /// After a failed submit, fields re-check as you type so old errors clear.
+  bool _tried = false;
   bool _showServer = false;
   bool _hide = true;
   String? _error;
@@ -39,10 +43,22 @@ class _LoginScreenState extends State<LoginScreen> {
     _showServer = '${c['organizationId'] ?? ''}'.isEmpty;
   }
 
+  @override
+  void dispose() {
+    _passwordFocus.dispose();
+    super.dispose();
+  }
+
   Future<void> _submit() async {
     if (_busy) return;
     if (!_form.currentState!.validate()) {
-      setState(() => _showServer = true);
+      setState(() {
+        _tried = true;
+        // Open the shop connection only when one of its fields is the problem.
+        if (_org.text.trim().isEmpty || _branch.text.trim().isEmpty || Uri.tryParse(_api.text.trim())?.hasScheme != true) {
+          _showServer = true;
+        }
+      });
       return;
     }
     setState(() {
@@ -78,6 +94,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ? PinSignIn(counter: _counter!, onUseEmail: () => setState(() => _useEmail = true))
               : Form(
             key: _form,
+            autovalidateMode: _tried ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
             child: AutofillGroup(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text('Sign in', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
@@ -89,14 +106,19 @@ class _LoginScreenState extends State<LoginScreen> {
                   controller: _email,
                   autofocus: true,
                   keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
                   autofillHints: const [AutofillHints.email],
+                  // Enter moves on to the password, on a keyboard or a phone.
+                  onFieldSubmitted: (_) => _passwordFocus.requestFocus(),
                   decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.mail_outline)),
                   validator: (v) => (v ?? '').trim().isEmpty ? 'Enter your email' : null,
                 ),
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _password,
+                  focusNode: _passwordFocus,
                   obscureText: _hide,
+                  textInputAction: TextInputAction.go,
                   autofillHints: const [AutofillHints.password],
                   decoration: InputDecoration(
                     labelText: 'Password',
@@ -130,6 +152,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             controller: _api,
                             keyboardType: TextInputType.url,
                             decoration: const InputDecoration(labelText: 'Server address'),
+                            onFieldSubmitted: (_) => _submit(),
                             validator: (v) => Uri.tryParse((v ?? '').trim())?.hasScheme == true ? null : 'Enter the server address',
                           ),
                           const SizedBox(height: 14),
@@ -137,11 +160,13 @@ class _LoginScreenState extends State<LoginScreen> {
                             final org = TextFormField(
                               controller: _org,
                               decoration: const InputDecoration(labelText: 'Organization code'),
+                              onFieldSubmitted: (_) => _submit(),
                               validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null,
                             );
                             final branch = TextFormField(
                               controller: _branch,
                               decoration: const InputDecoration(labelText: 'Branch code'),
+                              onFieldSubmitted: (_) => _submit(),
                               validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null,
                             );
                             // Small phones stack the two codes so neither label is cut off.
@@ -201,28 +226,37 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ]),
         );
+    // Short windows (a laptop browser can be under 700 px tall) get a smaller
+    // logo and drop the feature list, so the panel never runs off the bottom.
+    final height = MediaQuery.sizeOf(context).height;
+    final short = height < 720;
+    final tiny = height < 560;
     final brandPanel = Container(
       color: Brand.sidebar,
-      padding: const EdgeInsets.fromLTRB(56, 48, 56, 40),
+      padding: EdgeInsets.fromLTRB(56, short ? 32 : 48, 56, short ? 24 : 40),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const BrandLogo(height: 132, onDark: true),
+        BrandLogo(height: short ? 96 : 132, onDark: true),
         const Spacer(),
-        Container(width: 56, height: 4, decoration: BoxDecoration(color: Brand.red, borderRadius: BorderRadius.circular(2))),
-        const SizedBox(height: 22),
-        const Text('The counter that\nkeeps up with you.',
-            style: TextStyle(color: Colors.white, fontSize: 44, height: 1.08, fontWeight: FontWeight.w800, letterSpacing: -1.8)),
-        const SizedBox(height: 16),
-        const Text('Parts counter, stock and billing for motor parts shops.',
-            style: TextStyle(color: Brand.sidebarText, fontSize: 17, height: 1.4)),
-        const SizedBox(height: 40),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Column(children: [
-            feature(Icons.qr_code_scanner, 'Scan, bill, print', 'Find any part by name, number or barcode and charge in seconds.'),
-            feature(Icons.inventory_2_outlined, 'Stock that stays true', 'Every sale, return and purchase updates the shelf count.'),
-            feature(Icons.cloud_done_outlined, 'Works offline', 'Keep selling when the internet drops. Sales sync when it is back.'),
-          ]),
-        ),
+        if (!tiny) ...[
+          Container(width: 56, height: 4, decoration: BoxDecoration(color: Brand.red, borderRadius: BorderRadius.circular(2))),
+          const SizedBox(height: 22),
+          const Text('The counter that\nkeeps up with you.',
+              style: TextStyle(color: Colors.white, fontSize: 44, height: 1.08, fontWeight: FontWeight.w800, letterSpacing: -1.8)),
+          const SizedBox(height: 16),
+          const Text('Parts counter, stock and billing for motor parts shops.',
+              style: TextStyle(color: Brand.sidebarText, fontSize: 17, height: 1.4)),
+        ],
+        if (!short) ...[
+          const SizedBox(height: 40),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Column(children: [
+              feature(Icons.qr_code_scanner, 'Scan, bill, print', 'Find any part by name, number or barcode and charge in seconds.'),
+              feature(Icons.inventory_2_outlined, 'Stock that stays true', 'Every sale, return and purchase updates the shelf count.'),
+              feature(Icons.cloud_done_outlined, 'Works offline', 'Keep selling when the internet drops. Sales sync when it is back.'),
+            ]),
+          ),
+        ],
         const Spacer(),
         const Text('Cartunez POS · Get your car rolling in style.', style: TextStyle(color: Brand.sidebarText, fontSize: 12.5)),
       ]),

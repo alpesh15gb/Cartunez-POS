@@ -717,18 +717,9 @@ class _Rail extends StatelessWidget {
     final app = context.app;
     final prefs = UiPrefsScope.maybeOf(context);
     final desktop = DeviceLayout.of(context) == DeviceLayout.desktop;
-    final expanded = desktop && !(prefs?.sidebarCollapsed ?? false);
+    final wantExpanded = desktop && !(prefs?.sidebarCollapsed ?? false);
     final scheme = Theme.of(context).colorScheme;
     final attention = app.pending.isNotEmpty || app.list('conflicts').any((c) => c['status'] == 'pending');
-    final destinations = <(String, String, IconData, IconData, bool, bool, VoidCallback)>[
-      // Settings has its own place at the bottom of the rail.
-      for (final ws in workspaces.where((ws) => ws.root != '/settings')) ...[
-        (expanded ? ws.labelFor(app) : navLabel(ws, app), ws.labelFor(app), ws.icon, _filled[ws.root] ?? ws.icon,
-            ws == active && !settingsSelected, ws.root == '/shift' && attention, () => onOpen(ws)),
-        if (ws.root == '/counter' && onDashboard != null)
-          ('Dashboard', 'Dashboard', Icons.dashboard_outlined, Icons.dashboard, dashboardSelected, false, onDashboard!),
-      ],
-    ];
     final user = '${app.session?.user['name'] ?? ''}'.trim();
     final initials = user.isEmpty ? '?' : user.split(RegExp(r'\s+')).take(2).map((w) => w[0].toUpperCase()).join();
     final shop = '${app.business['tradingName'] ?? app.business['legalName'] ?? 'Cartunez POS'}';
@@ -744,9 +735,22 @@ class _Rail extends StatelessWidget {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,
-      width: expanded ? 248 : 84,
+      width: wantExpanded ? 248 : 84,
       decoration: BoxDecoration(color: scheme.surface, border: Border(right: BorderSide(color: scheme.outlineVariant))),
-      child: SafeArea(
+      // While the rail widens, keep the icon layout until the labels fit, so
+      // the row of logo, shop name and labels never overflows mid-animation.
+      child: LayoutBuilder(builder: (context, size) {
+        final expanded = wantExpanded && size.maxWidth >= 200;
+        final destinations = <(String, String, IconData, IconData, bool, bool, VoidCallback)>[
+          // Settings has its own place at the bottom of the rail.
+          for (final ws in workspaces.where((ws) => ws.root != '/settings')) ...[
+            (expanded ? ws.labelFor(app) : navLabel(ws, app), ws.labelFor(app), ws.icon, _filled[ws.root] ?? ws.icon,
+                ws == active && !settingsSelected, ws.root == '/shift' && attention, () => onOpen(ws)),
+            if (ws.root == '/counter' && onDashboard != null)
+              ('Dashboard', 'Dashboard', Icons.dashboard_outlined, Icons.dashboard, dashboardSelected, false, onDashboard!),
+          ],
+        ];
+        return SafeArea(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: EdgeInsets.fromLTRB(expanded ? 14 : 0, dense ? 12 : 18, expanded ? 14 : 0, dense ? 10 : 16),
@@ -836,7 +840,8 @@ class _Rail extends StatelessWidget {
             ),
           ),
         ]),
-      ),
+      );
+      }),
     );
   }
 }
@@ -1152,7 +1157,41 @@ class _TopBar extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: narrow ? 10 : layout == DeviceLayout.desktop ? 24 : 14),
       decoration: BoxDecoration(color: scheme.surface, border: Border(bottom: BorderSide(color: scheme.outlineVariant))),
       child: Row(children: [
-        if (!searchable)
+        // Phones have no rail, so the logo leads the bar and takes you Home
+        // (otherwise only under More). Screens with a search box keep the room.
+        if (!searchable && narrow) ...[
+          Tooltip(
+            message: 'Home',
+            child: InkWell(
+              key: const ValueKey('top-bar-home'),
+              borderRadius: BorderRadius.circular(Tokens.rMd),
+              onTap: () => GoRouter.of(context).go('/home'),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const BrandMark(size: 28),
+                    // No search box here, so even a small phone has room for the name.
+                    if (MediaQuery.sizeOf(context).width >= 340) ...[
+                      const SizedBox(width: 8),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 150),
+                        child: Text(
+                          '${app.business['tradingName'] ?? app.business['legalName'] ?? 'Cartunez POS'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: scheme.onSurface),
+                        ),
+                      ),
+                    ],
+                  ]),
+                ),
+              ),
+            ),
+          ),
+          const Spacer(),
+        ] else if (!searchable)
           const Spacer()
         else
           Expanded(
