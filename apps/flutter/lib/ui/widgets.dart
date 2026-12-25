@@ -130,6 +130,20 @@ class _FormDialogState<T> extends State<_FormDialog<T>> {
   late bool _more = widget.expanded;
   bool _busy = false;
   String? _error;
+  final _errorKey = GlobalKey();
+
+  /// Shows [message] under the fields and scrolls it into view, so on a long
+  /// form Save never looks like it did nothing.
+  void _showError(String? message) {
+    setState(() => _error = message);
+    if (message == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _errorKey.currentContext;
+      if (target != null && target.mounted) {
+        Scrollable.ensureVisible(target, alignment: 1, duration: const Duration(milliseconds: 200));
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -194,7 +208,7 @@ class _FormDialogState<T> extends State<_FormDialog<T>> {
       final result = await widget.onSubmit(values);
       if (mounted) Navigator.of(context).pop(result);
     } catch (error) {
-      if (mounted) setState(() => _error = errorText(error));
+      if (mounted) _showError(errorText(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -227,10 +241,8 @@ class _FormDialogState<T> extends State<_FormDialog<T>> {
               if (scan == null || !mounted) return;
               final choice = field.barcodeChoice!(scan);
               final valid = choice != null && field.options.any((option) => option.$1 == choice);
-              setState(() {
-                if (valid) _values[field.name] = choice;
-                _error = valid ? null : 'That barcode does not uniquely match an available ${field.label.toLowerCase()}.';
-              });
+              if (valid) _values[field.name] = choice;
+              _showError(valid ? null : 'That barcode does not uniquely match an available ${field.label.toLowerCase()}.');
             },
           )),
           items: [for (final o in field.options) DropdownMenuItem(value: o.$1, child: Text(o.$2, overflow: TextOverflow.ellipsis))],
@@ -371,6 +383,7 @@ class _FormDialogState<T> extends State<_FormDialog<T>> {
             ],
             if (_error != null)
               Padding(
+                key: _errorKey,
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(_error!, style: const TextStyle(color: Brand.danger, fontWeight: FontWeight.w600)),
               ),
@@ -583,7 +596,10 @@ class StatusChip extends StatelessWidget {
       'voided' || 'rejected' || 'returned' || 'disabled' || 'out of stock' => (Brand.dangerTint, Brand.danger),
       'partially returned' || 'partial' || 'open' || 'sent' || 'dispatched' || 'low' || 'awaiting payment' =>
         (Brand.warningTint, Brand.warning),
-      'closed' || 'settled' || 'received' => (Brand.neutralTint, Brand.muted),
+      'damaged' || 'expired' || 'over limit' || 'failed' || 'scrapped' || 'written off' || 'lost' =>
+        (Brand.dangerTint, Brand.danger),
+      'sales stopped' => (Brand.warningTint, Brand.warning),
+      'closed' || 'settled' || 'received' || 'cancelled' || 'canceled' => (Brand.neutralTint, Brand.muted),
       _ => (Brand.tealTint, Brand.teal),
     };
     return Container(
