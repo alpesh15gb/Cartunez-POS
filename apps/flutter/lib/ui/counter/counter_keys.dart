@@ -392,56 +392,73 @@ class CounterKeyBar extends StatelessWidget {
       ('F10', 'Split', const Color(0xFF586378), hasLines ? () => startCheckout(context, split: true) : null),
       ('F9', 'Cash', const Color(0xFF12803F), hasLines ? () => expressCash(context) : null),
     ];
+    // In key order, so F9 sits before F10 like on the keyboard.
+    keys.sort((a, b) => int.parse(a.$1.substring(1)).compareTo(int.parse(b.$1.substring(1))));
     final scheme = Theme.of(context).colorScheme;
+    // Every key gets an equal share of the bar, so none is pushed off the right
+    // edge (F9 Cash used to sit there). Narrow panes stack the cap over the word.
     return Container(
       key: const ValueKey('counter-key-bar'),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
       decoration: BoxDecoration(color: scheme.surface, border: Border(top: BorderSide(color: scheme.outlineVariant))),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: [
-          // Monochrome keycaps: the key name sits in a small cap, the action
-          // beside it. Colour stays for the payment buttons in the cart.
+      child: LayoutBuilder(builder: (context, constraints) {
+        final inline = constraints.maxWidth / keys.length >= 100;
+        return Row(children: [
           for (final (key, label, _, onTap) in keys)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: Material(
-                color: Colors.transparent,
-                borderRadius: BorderRadius.circular(Tokens.rSm),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  key: ValueKey('key-bar-$key'),
-                  onTap: onTap,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainer,
-                          borderRadius: BorderRadius.circular(5),
-                          border: Border(
-                            top: BorderSide(color: scheme.outlineVariant),
-                            left: BorderSide(color: scheme.outlineVariant),
-                            right: BorderSide(color: scheme.outlineVariant),
-                            bottom: BorderSide(color: scheme.outlineVariant, width: 2),
-                          ),
-                        ),
-                        child: Text(key, style: TextStyle(
-                            fontSize: 11, fontWeight: FontWeight.w700,
-                            color: onTap == null ? scheme.onSurfaceVariant.withValues(alpha: 0.6) : scheme.onSurface)),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(Tokens.rSm),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: ValueKey('key-bar-$key'),
+                    onTap: onTap,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 40),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                        child: _keyCell(scheme, key, label, onTap != null, inline),
                       ),
-                      const SizedBox(width: 7),
-                      Text(label, style: TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600,
-                          color: onTap == null ? scheme.onSurfaceVariant.withValues(alpha: 0.6) : scheme.onSurface)),
-                    ]),
+                    ),
                   ),
                 ),
               ),
             ),
-        ]),
-      ),
+        ]);
+      }),
     );
   }
+}
+
+Widget _keyCell(ColorScheme scheme, String key, String label, bool enabled, bool inline) {
+  final color = enabled ? scheme.onSurface : scheme.onSurfaceVariant.withValues(alpha: 0.6);
+  final cap = Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    decoration: BoxDecoration(
+      color: scheme.surfaceContainer,
+      borderRadius: BorderRadius.circular(5),
+      border: Border(
+        top: BorderSide(color: scheme.outlineVariant),
+        left: BorderSide(color: scheme.outlineVariant),
+        right: BorderSide(color: scheme.outlineVariant),
+        bottom: BorderSide(color: scheme.outlineVariant, width: 2),
+      ),
+    ),
+    child: Text(key, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color)),
+  );
+  final word = Text(label, maxLines: 1, softWrap: false, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color));
+  if (inline) {
+    return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      cap,
+      const SizedBox(width: 7),
+      Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: word)),
+    ]);
+  }
+  return Column(mainAxisSize: MainAxisSize.min, children: [
+    cap,
+    const SizedBox(height: 3),
+    FittedBox(fit: BoxFit.scaleDown, child: word),
+  ]);
 }

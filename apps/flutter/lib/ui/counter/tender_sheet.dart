@@ -84,6 +84,9 @@ class CheckoutDialogState extends State<CheckoutDialog> {
   late final TextEditingController place;
   String secondTender = '';
   bool split = false;
+  // Split: the second amount follows the first (total − first) until the
+  // cashier types in it, so nobody does the subtraction by hand.
+  bool secondEdited = false;
   bool confirmed = false;
   // QA #9: true when the UPI part was confirmed from the QR screen (vs checked by hand).
   bool viaQr = false;
@@ -262,6 +265,7 @@ class CheckoutDialogState extends State<CheckoutDialog> {
     final nonCash = _external(tender) || (split && _external(secondTender));
     final upiAmount = (tender == 'UPI' ? firstAmount : secondAmount) ?? 0;
     final customer = app.customerById('${app.cart['customerId']}');
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final quick = <int>{
       total,
       for (final step in [10000, 20000, 50000, 200000]) (total / step).ceil() * step,
@@ -310,7 +314,10 @@ class CheckoutDialogState extends State<CheckoutDialog> {
               inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
               decoration: InputDecoration(labelText: split ? '$tender amount' : 'Amount received'),
-              onChanged: (_) => setState(resetConfirmation),
+              onChanged: (_) => setState(() {
+                resetConfirmation();
+                if (split && !secondEdited) second.text = (max(0, total - _minor(amount.text)) / 100).toStringAsFixed(2);
+              }),
               onSubmitted: (_) => _complete(),
             ),
             if (tender == 'Cash' && !split) ...[
@@ -343,6 +350,7 @@ class CheckoutDialogState extends State<CheckoutDialog> {
                 child: TextButton.icon(
                   onPressed: () => setState(() {
                     split = !split;
+                    secondEdited = false;
                     if (!split && tender != 'Cash' && tender != 'Advance') {
                       amount.text = (total / 100).toStringAsFixed(2);
                     }
@@ -370,8 +378,12 @@ class CheckoutDialogState extends State<CheckoutDialog> {
                   child: TextField(
                     controller: second,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
                     decoration: const InputDecoration(labelText: 'Amount'),
-                    onChanged: (_) => setState(resetConfirmation),
+                    onChanged: (_) => setState(() {
+                      secondEdited = true;
+                      resetConfirmation();
+                    }),
                   ),
                 ),
                 ]),
@@ -435,8 +447,23 @@ class CheckoutDialogState extends State<CheckoutDialog> {
               ),
             if (nonCash) ...[
               const SizedBox(height: 12),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
+              // A tinted card, not a plain row: whether the money arrived decides
+              // between a paid sale and a pending one, so it should not be missed.
+              Material(
+                color: !canPay
+                    ? Theme.of(context).colorScheme.surfaceContainer
+                    : confirmed
+                        ? (dark ? Brand.pay.withValues(alpha: 0.18) : Brand.payTint)
+                        : (dark ? Brand.warning.withValues(alpha: 0.22) : Brand.warningTint),
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(Tokens.rMd),
+                  side: BorderSide(color: !canPay ? Theme.of(context).colorScheme.outlineVariant : confirmed ? Brand.pay : Brand.warning),
+                ),
+                child: SwitchListTile(
+                contentPadding: const EdgeInsets.fromLTRB(12, 2, 8, 2),
+                secondary: Icon(confirmed ? Icons.verified_outlined : Icons.hourglass_empty,
+                    color: !canPay ? null : confirmed ? Brand.pay : Brand.warning),
                 value: confirmed,
                 onChanged: !canPay ? null : (v) {
                   setState(() {
@@ -456,8 +483,10 @@ class CheckoutDialogState extends State<CheckoutDialog> {
                 title: Text(phone ? 'Payment confirmed (checked manually)' : 'Payment confirmed: checked on the card machine / UPI app'),
                 subtitle: Text(confirmed
                     ? 'The sale is saved as paid.'
-                    : 'Pending payments appear under Waiting on this device in Sync & audit.'),
+                    : 'Not checked yet, so the sale is saved as a pending payment (Sync & audit › Waiting on this device).'),
               ),
+              ),
+              const SizedBox(height: 4),
               for (final type in {tender, if (split) secondTender}.where(_external))
                 TextField(
                   controller: references[type],

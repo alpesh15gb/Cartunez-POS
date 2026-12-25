@@ -49,6 +49,57 @@ bool setLineQuantity(BuildContext context, int index, int qty, {bool quiet = fal
   return true;
 }
 
+/// Tap on a line's quantity: type the number instead of tapping + many times.
+Future<void> editLineQuantity(BuildContext context, int index) async {
+  final app = context.appRead;
+  final lines = app.cart['lines'] as List;
+  if (index >= lines.length) return;
+  final line = lines[index] as Map;
+  final product = app.productById('${line['productId']}');
+  if (product?['serialTracked'] == true) {
+    app.toast('Add or remove serial-tracked units from the part form.');
+    return;
+  }
+  final current = line['qty'] as int;
+  final controller = TextEditingController(text: '$current')
+    ..selection = TextSelection(baseOffset: 0, extentOffset: '$current'.length);
+  String? problem;
+  await showDialog<void>(
+    context: context,
+    builder: (dialog) => StatefulBuilder(builder: (dialog, setState) {
+      void save() {
+        final qty = int.tryParse(controller.text.trim());
+        if (qty == null || qty < 0 || qty > 9999) {
+          setState(() => problem = 'Enter a quantity from 1 to 9999, or 0 to remove.');
+          return;
+        }
+        if (qty == current || setLineQuantity(context, index, qty)) Navigator.pop(dialog);
+      }
+
+      return AlertDialog(
+        title: Text('${product?['name'] ?? 'Quantity'}', maxLines: 2, overflow: TextOverflow.ellipsis),
+        content: SizedBox(
+          width: 320,
+          child: TextField(
+            key: const ValueKey('line-qty-field'),
+            controller: controller,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+            decoration: InputDecoration(labelText: 'Quantity', errorText: problem, helperText: 'Enter 0 to remove the line.'),
+            onSubmitted: (_) => save(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancel')),
+          FilledButton(onPressed: save, child: const Text('Set quantity')),
+        ],
+      );
+    }),
+  );
+}
+
 Future<void> addPart(BuildContext context, Json product, {bool quick = false}) async {
   final app = context.appRead;
   if (!app.canSell) {
@@ -284,7 +335,8 @@ Future<void> editDiscount(BuildContext context) async {
       const FieldSpec('mode', 'Discount type', kind: FieldKind.select, value: 'amount',
           options: [('amount', 'Fixed amount'), ('percent', 'Percentage (%)')], required: true),
       FieldSpec('discount', 'Discount value', kind: FieldKind.money,
-          value: ((app.cart['discount'] ?? 0) as int) / 100, required: true,
+          // Empty when there is no discount yet, so the cashier types over nothing.
+          value: (app.cart['discount'] ?? 0) == 0 ? null : ((app.cart['discount'] ?? 0) as int) / 100, required: true,
           help: 'Subtotal ${app.money(bill.subtotal)}. Enter an amount or percentage. Enter 0 to remove.'),
       FieldSpec('reason', 'Reason', value: app.cart['discountReason']),
       if (!app.isManager)
