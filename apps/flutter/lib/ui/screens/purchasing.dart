@@ -271,6 +271,15 @@ class _PurchaseLinesState extends State<_PurchaseLines> {
   Widget build(BuildContext context) {
     final app = widget.app;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // A heading and an empty line, so "Add part" reads as the list of parts
+      // and not as a button that adds a new part to the catalog.
+      Text(widget.order == null ? 'Parts to order' : 'Parts received', style: Theme.of(context).textTheme.titleSmall),
+      if (widget.lines.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 8),
+          child: Text(widget.order == null ? 'No parts yet. Add each part and quantity to order.' : 'No parts yet. Add what arrived.',
+              style: Theme.of(context).textTheme.bodySmall),
+        ),
       for (final (index, line) in widget.lines.indexed)
         ListTile(contentPadding: EdgeInsets.zero, title: Text(app.productName(line['productId'])),
           subtitle: Text(widget.order == null

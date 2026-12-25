@@ -129,6 +129,11 @@ void main() {
           ('Stock counts', '/catalog/counts'),
           ('Labels', '/catalog/labels'),
         ]) {
+          // Phones keep these behind the Stock tools button above the parts list.
+          if (find.text(action).evaluate().isEmpty) {
+            await tester.tap(find.text('Stock tools'));
+            await tester.pumpAndSettle();
+          }
           await tester.tap(find.text(action));
           await tester.pumpAndSettle();
           expect(_location(tester), path);

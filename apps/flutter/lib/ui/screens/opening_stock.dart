@@ -565,20 +565,23 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
         seen != null &&
         DateTime.now().difference(seen) < const Duration(seconds: 75);
     final localName = openingPrinterName(app);
-    return ListView(
+    final muted = Theme.of(context).textTheme.bodySmall;
+    return _readableWidth(ListView(
       shrinkWrap: true,
       primary: false,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.only(bottom: 14),
       children: [
         Wrap(
           spacing: 8,
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            Icon(Icons.print_outlined, size: 18, color: muted?.color),
             Text(
               printer == null
                   ? 'Windows label printer has not been connected.'
                   : '${printer['name']} · ${active ? 'Ready' : 'Waiting for Windows'} · 50 × 30 mm',
+              style: muted,
             ),
             if (canPrintToInstalledPrinter && app.isManager) ...[
               OutlinedButton(
@@ -617,17 +620,35 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
           ),
           if (app.sellableBins.isEmpty)
             const Text('Add a sellable bin for your first showcase shelf.'),
-          for (final bin in app.sellableBins)
-            ListTile(
-              title: Text(app.binName(bin)),
-              subtitle: Text(switch (saved[bin['id']]) {
-                final Json s =>
-                  '${s['count']} products${(s['pending'] as int? ?? 0) > 0 ? ' · Draft counts' : ''}',
-                _ => 'Start opening stock',
-              }),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: _busy ? null : () => _openShelf(bin['id'] as String),
+          const SizedBox(height: 10),
+          if (app.sellableBins.isNotEmpty)
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  for (final (i, bin) in app.sellableBins.indexed) ...[
+                    if (i > 0) const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.shelves),
+                      title: Text(
+                        app.binName(bin),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(switch (saved[bin['id']]) {
+                        final Json s =>
+                          '${s['count']} products${(s['pending'] as int? ?? 0) > 0 ? ' · Draft counts' : ''}',
+                        _ => 'Start opening stock',
+                      }),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: _busy
+                          ? null
+                          : () => _openShelf(bin['id'] as String),
+                    ),
+                  ],
+                ],
+              ),
             ),
+          const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: _busy ? null : () => editBin(context, {}),
             icon: const Icon(Icons.add),
@@ -797,6 +818,15 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
           ],
         ],
       ],
-    );
+    ));
   }
+
+  /// A readable column on wide screens, lined up with the tabs above it.
+  Widget _readableWidth(Widget child) => Align(
+    alignment: Alignment.topLeft,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 820),
+      child: child,
+    ),
+  );
 }

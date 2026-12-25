@@ -54,6 +54,10 @@ class _BillDialogState extends State<_BillDialog> {
   final photos = <Json>[]; // {id, contentType, name}
   bool busy = false;
   String? error;
+  // The error sits under the long form; scroll it into view when it appears,
+  // or a phone user who taps Save near the top sees nothing happen.
+  final _errorKey = GlobalKey();
+  String? _scrolledToError;
 
   @override
   void initState() {
@@ -176,7 +180,10 @@ class _BillDialogState extends State<_BillDialog> {
 
   Future<void> _save() async {
     final app = context.appRead;
-    setState(() => error = null);
+    setState(() {
+      error = null;
+      _scrolledToError = null;
+    });
     if (supplierId == null) return setState(() => error = 'Choose the supplier.');
     if (lines.isEmpty) return setState(() => error = 'Add the items on the bill.');
     if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(billDate.text.trim())) return setState(() => error = 'Enter the bill date as YYYY-MM-DD.');
@@ -221,14 +228,39 @@ class _BillDialogState extends State<_BillDialog> {
     }
   }
 
+  Future<void> _pickBillDate() async {
+    final now = DateTime.now();
+    final current = DateTime.tryParse(billDate.text.trim()) ?? now;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current.isAfter(now) ? now : current,
+      firstDate: DateTime(now.year - 5),
+      lastDate: now,
+    );
+    if (picked != null && mounted) setState(() => billDate.text = picked.toIso8601String().substring(0, 10));
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.app;
     final t = totals;
+    // Phones: one field per row at full width instead of fixed desktop widths.
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final narrow = screenWidth < 600;
+    // AlertDialog measures intrinsic width, so an unbounded width breaks it:
+    // use the dialog's real inner width (12 px inset + 24 px padding each side).
+    final full = (screenWidth - 72).clamp(200.0, 600.0);
+    if (error != null && error != _scrolledToError) {
+      _scrolledToError = error;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final target = _errorKey.currentContext;
+        if (target != null && target.mounted) Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 200), alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+      });
+    }
     final suppliers = app.list('suppliers');
     final balance = app.partyBalance('suppliers', supplierId);
     Widget money(String label, TextEditingController c) => SizedBox(
-          width: 150,
+          width: narrow ? full : 200,
           child: TextField(
             controller: c,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -248,7 +280,7 @@ class _BillDialogState extends State<_BillDialog> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
               SizedBox(
-                width: 300,
+                width: narrow ? full : 300,
                 child: DropdownButtonFormField<String>(
                   key: ValueKey(supplierId),
                   initialValue: suppliers.any((s) => s['id'] == supplierId) ? supplierId : null,
@@ -259,8 +291,19 @@ class _BillDialogState extends State<_BillDialog> {
                 ),
               ),
               if (widget.order == null) TextButton.icon(onPressed: _newSupplier, icon: const Icon(Icons.person_add_alt), label: const Text('New supplier')),
-              SizedBox(width: 160, child: TextField(controller: billNumber, decoration: const InputDecoration(labelText: 'Bill / note no.'))),
-              SizedBox(width: 150, child: TextField(controller: billDate, decoration: const InputDecoration(labelText: 'Bill date', hintText: 'YYYY-MM-DD'))),
+              SizedBox(width: narrow ? full : 180, child: TextField(controller: billNumber, decoration: const InputDecoration(labelText: 'Bill / note no.'))),
+              SizedBox(
+                width: narrow ? full : 190,
+                child: TextField(
+                  controller: billDate,
+                  keyboardType: TextInputType.datetime,
+                  decoration: InputDecoration(
+                    labelText: 'Bill date',
+                    hintText: 'YYYY-MM-DD',
+                    suffixIcon: IconButton(tooltip: 'Pick the bill date', icon: const Icon(Icons.calendar_today_outlined, size: 20), onPressed: busy ? null : _pickBillDate),
+                  ),
+                ),
+              ),
             ]),
             if (supplierId != null)
               Padding(
@@ -306,6 +349,11 @@ class _BillDialogState extends State<_BillDialog> {
               ),
             const Divider(),
             Text('Items', style: Theme.of(context).textTheme.titleMedium),
+            if (lines.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text('No items yet. Add or scan each item on the supplier\'s note.', style: Theme.of(context).textTheme.bodySmall),
+              ),
             for (final (i, l) in lines.indexed)
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -353,7 +401,7 @@ class _BillDialogState extends State<_BillDialog> {
             Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
               money('Paid now', paidNow),
               SizedBox(
-                width: 170,
+                width: narrow ? full : 200,
                 child: DropdownButtonFormField<String>(
                   initialValue: paidMode,
                   isExpanded: true, // "Bank transfer" no longer overflows the 170px field
@@ -370,7 +418,7 @@ class _BillDialogState extends State<_BillDialog> {
             ]),
             const SizedBox(height: 8),
             TextField(controller: notes, decoration: const InputDecoration(labelText: 'Notes (optional)')),
-            if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: const TextStyle(color: Brand.danger, fontWeight: FontWeight.w600))),
+            if (error != null) Padding(key: _errorKey, padding: const EdgeInsets.only(top: 12), child: Text(error!, style: const TextStyle(color: Brand.danger, fontWeight: FontWeight.w600))),
           ]),
         ),
         actions: [

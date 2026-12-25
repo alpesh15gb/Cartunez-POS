@@ -78,7 +78,9 @@ class StockCountsPage extends StatelessWidget {
       icon: Icons.fact_check_outlined,
       title: 'Physical stock counts',
       body: 'Count one part in one bin; a manager reviews the difference before stock is adjusted.'
-          '${open == 0 ? '' : ' $open count${open == 1 ? '' : 's'} open.'}',
+          '${open == 0 ? '' : ' $open count${open == 1 ? '' : 's'} open.'}'
+          // Say why the buttons are greyed out instead of leaving them silently disabled.
+          '${!app.online ? ' Counts need a connection to the shop server. Reconnect, then try again.' : app.bins.isEmpty ? ' Add a bin first.' : app.stockParts.isEmpty ? ' Add a part first.' : ''}',
       actions: [
         FilledButton.icon(
           onPressed: app.online && app.stockParts.isNotEmpty && app.bins.isNotEmpty ? () => startPhysicalCount(context) : null,
