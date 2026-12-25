@@ -73,7 +73,7 @@ class FitmentBar extends StatelessWidget {
             Row(children: [
               Expanded(
                 child: Text(closed ? (app.canSell ? 'Shift closed' : 'Viewing parts') : 'Scan or pick parts, then take payment.',
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
               ),
               if (app.feature('fitment')) VehicleChip(onTap: () => chooseVehicle(context)),
             ]),

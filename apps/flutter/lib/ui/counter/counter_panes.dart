@@ -196,8 +196,12 @@ class PartRow extends StatelessWidget {
             width: 64,
             child: stock <= 0 && beyondStock(app, product)
                 ? const Align(alignment: Alignment.centerRight, child: Tooltip(message: 'Out of stock', child: StockCaution('Out')))
-                : Text(stock > 0 ? '$stock' : 'Out', textAlign: TextAlign.right,
-                    style: TextStyle(fontFeatures: _figures, color: stock > 0 ? null : Theme.of(context).colorScheme.error)),
+                : Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                    Text(stock > 0 ? '$stock' : 'Out', textAlign: TextAlign.right,
+                        style: TextStyle(fontFeatures: _figures, color: stock > 0 ? null : Theme.of(context).colorScheme.error)),
+                    // A bare number beside the price read as anything; name it.
+                    if (stock > 0) Text('in stock', style: muted?.copyWith(fontSize: 11)),
+                  ]),
           ),
           SizedBox(
             width: 96,
@@ -376,12 +380,21 @@ class CartTable extends StatelessWidget {
         final hasExchange = exchangeReturns(app.cart).isNotEmpty;
         final bill = app.bill;
         if (lines.isEmpty) {
-          return EmptyState(
-            message: hasExchange
-                ? 'Exchange credit on this bill.\nScan a barcode or tap a replacement part.'
-                : 'No items yet.\nScan a barcode or tap a part.',
-            icon: hasExchange ? Icons.swap_horiz : Icons.qr_code_2,
-          );
+          // Short windows (a 1280 × 600 laptop browser) leave little room above
+          // the payment dock: scroll the message instead of overflowing.
+          return LayoutBuilder(builder: (context, constraints) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: Center(
+                    child: EmptyState(
+                      message: hasExchange
+                          ? 'Exchange credit on this bill.\nScan a barcode or tap a replacement part.'
+                          : 'No items yet.\nScan a barcode or tap a part.',
+                      icon: hasExchange ? Icons.swap_horiz : Icons.qr_code_2,
+                    ),
+                  ),
+                ),
+              ));
         }
         final head = Theme.of(context).textTheme.labelSmall?.copyWith(
             fontWeight: FontWeight.w700, letterSpacing: 0.4, color: Theme.of(context).colorScheme.onSurfaceVariant);
@@ -468,7 +481,7 @@ class _TableLine extends StatelessWidget {
         onPressed: serial || qty <= 1 ? null : () => setLineQuantity(context, index, qty - 1),
         icon: const Icon(Icons.remove, size: 16),
       ),
-      Text('$qty', style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: _figures)),
+      _QtyButton(index: index, qty: qty, enabled: !serial),
       IconButton(
         visualDensity: VisualDensity.compact,
         tooltip: 'Increase quantity',
@@ -490,6 +503,7 @@ class _TableLine extends StatelessWidget {
     final serialList = (raw['serials'] as List? ?? const []).map((e) => '$e').where((e) => e.isNotEmpty).toList();
     final overrideReason = '${raw['overrideReason'] ?? ''}'.trim();
     final meta = Theme.of(context).textTheme.bodySmall;
+    final plusTax = (line?.tax ?? 0) > 0 && app.bill?.taxMode != 'inclusive';
     return Material(
       color: selected ? scheme.primaryContainer.withValues(alpha: 0.6) : Colors.transparent,
       child: InkWell(
@@ -499,7 +513,11 @@ class _TableLine extends StatelessWidget {
           child: compact
               ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Row(children: [Expanded(child: title), remove]),
-                  Text('$qty × ${app.money(line?.unitPrice ?? 0)}', style: meta),
+                  // The rate is before tax; say so, or 1 × ₹649 next to ₹765.82 reads as a mistake.
+                  Row(children: [
+                    Text('$qty × ${app.money(line?.unitPrice ?? 0)}', style: meta),
+                    if (plusTax) Text(' + tax', style: meta),
+                  ]),
                   if (serialList.isNotEmpty) Text('Serials: ${serialList.join(', ')}', style: meta),
                   if (overrideReason.isNotEmpty) Text('Fitment override: $overrideReason', style: meta),
                   if (stockWarning) const StockCaution('This sale exceeds available stock.'),
@@ -549,12 +567,48 @@ class _TableLine extends StatelessWidget {
   }
 }
 
+/// The quantity between − and +: tap it to type a number (24 bolts, 5 litres).
+class _QtyButton extends StatelessWidget {
+  const _QtyButton({required this.index, required this.qty, required this.enabled, this.fontSize = 14});
+  final int index;
+  final int qty;
+  final bool enabled;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Text('$qty', style: TextStyle(fontWeight: FontWeight.w700, fontSize: fontSize, fontFeatures: _figures));
+    if (!enabled) return Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: text);
+    return Tooltip(
+      message: 'Type quantity',
+      child: InkWell(
+        key: ValueKey('line-qty-$index'),
+        borderRadius: BorderRadius.circular(6),
+        onTap: () => editLineQuantity(context, index),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 28, minHeight: 36),
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.outline, width: 1))),
+              child: text,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Sticky payment dock: totals, discount, big total and the Pay buttons.
 class PaymentDock extends StatelessWidget {
-  const PaymentDock({super.key, this.onDone, this.dense = false});
+  const PaymentDock({super.key, this.onDone, this.dense = false, this.onRecall});
 
   /// Called after a completed or parked sale (the phone sheet closes itself).
   final VoidCallback? onDone;
+
+  /// Replaces the Recall action (the phone sheet closes before the held bills open).
+  final VoidCallback? onRecall;
 
   /// The phone cart sheet: the tightest layout, so the cart lines above it
   /// keep most of the screen. Same totals and actions, smaller buttons.
@@ -744,7 +798,7 @@ class PaymentDock extends StatelessWidget {
             ...() {
               final holdTip = exchange ? 'Complete or remove the exchange instead of holding' : 'Hold this bill';
               final onHold = lines.isEmpty || exchange || !app.online ? null : () => run(() => parkWithPrompt(context));
-              final onRecall = shell == null ? null : () => showParked(context, shell);
+              final onRecall = this.onRecall ?? (shell == null ? null : () => showParked(context, shell));
               final payButton = pay('Pay & print', payPrintShortcut, Icons.print_outlined, () => startCheckout(context, print: true), primary: true);
               Widget recallBadge(Widget child) => Badge(
                     isLabelVisible: counterHolds(app).isNotEmpty,
@@ -1041,6 +1095,7 @@ class _DashPainter extends CustomPainter {
 /// The phone cart: a draggable sheet with lines (staff tag), customer,
 /// discount and payment (split tender and UPI QR live in checkout).
 Future<void> openPhoneCart(BuildContext context) {
+  final counterContext = context;
   final app = context.appRead;
   final shell = shellOf(context);
   final counter = CounterScope.read(context);
@@ -1128,9 +1183,20 @@ Future<void> openPhoneCart(BuildContext context) {
               ),
             ),
             const ExchangeReturnsPanel(),
-            PaymentDock(dense: true, onDone: () {
-              if (Navigator.of(sheet).canPop()) Navigator.pop(sheet);
-            }),
+            PaymentDock(
+              dense: true,
+              onDone: () {
+                if (Navigator.of(sheet).canPop()) Navigator.pop(sheet);
+              },
+              // Held bills open in their own sheet; close the cart first so two
+              // sheets never stack (resuming a bill fills the cart pill anyway).
+              onRecall: shell == null
+                  ? null
+                  : () {
+                      Navigator.pop(sheet);
+                      if (counterContext.mounted) showParked(counterContext, shell);
+                    },
+            ),
           ]),
         ),
       ));
@@ -1162,7 +1228,8 @@ class _PhoneLine extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${product?['name'] ?? raw['productId']}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-            Text('${app.money(line?.unitPrice ?? 0)} each', style: meta?.copyWith(fontFeatures: _figures)),
+            Text('${app.money(line?.unitPrice ?? 0)} each${(line?.tax ?? 0) > 0 && app.bill?.taxMode != 'inclusive' ? ' + tax' : ''}',
+                style: meta?.copyWith(fontFeatures: _figures)),
             if (serialList.isNotEmpty) Text('Serials: ${serialList.join(', ')}', style: meta),
             if (overrideReason.isNotEmpty) Text('Fitment override: $overrideReason', style: meta),
             if (stockWarning) const StockCaution('Exceeds available stock'),
@@ -1188,7 +1255,7 @@ class _PhoneLine extends StatelessWidget {
               onPressed: serial ? null : () => setLineQuantity(context, index, qty - 1),
               icon: Icon(qty <= 1 ? Icons.delete_outline : Icons.remove),
             ),
-            Text('$qty', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, fontFeatures: _figures)),
+            _QtyButton(index: index, qty: qty, enabled: !serial, fontSize: 15),
             IconButton(
               tooltip: 'Increase quantity',
               visualDensity: VisualDensity.compact,

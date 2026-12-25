@@ -285,6 +285,27 @@ void main() {
     app.dispose();
   });
 
+  testWidgets('tapping a line quantity lets the cashier type it, and 0 removes the line', (tester) async {
+    final app = await _ready(tester);
+    await _mount(tester, app, const Size(1400, 900));
+    app.updateCart({'lines': _oneFilter});
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('line-qty-0')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('line-qty-field')), '4');
+    await tester.tap(find.text('Set quantity'));
+    await tester.pumpAndSettle();
+    expect((app.cart['lines'] as List).single['qty'], 4);
+    await tester.tap(find.byKey(const ValueKey('line-qty-0')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('line-qty-field')), '0');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect((app.cart['lines'] as List), isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    app.dispose();
+  });
+
   testWidgets('a scanner burst in another field is routed to the sale; slow typing is not', (tester) async {
     final app = _register();
     final note = TextEditingController(text: 'note ');
