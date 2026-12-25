@@ -13,6 +13,7 @@ import '../purchasing/file_thumbs.dart';
 import '../screens/receipt.dart';
 import '../shift/shift_dialogs.dart' show showOpenShiftDialog;
 import '../people/account_actions.dart' show availableAdvance, advanceModes;
+import '../theme.dart';
 import '../widgets.dart';
 import 'common.dart';
 import 'estimates.dart';
@@ -493,7 +494,14 @@ class _JobCardState extends State<JobCard> {
           if (status != 'waiting-parts')
             OutlinedButton(onPressed: busy ? null : () => _status('waiting-parts'), child: const Text('Waiting parts')),
           OutlinedButton.icon(onPressed: busy ? null : _editHeader, icon: const Icon(Icons.edit_outlined), label: const Text('Edit')),
-          if (app.isManager) TextButton(onPressed: busy ? null : () => _status('cancelled'), child: const Text('Cancel job')),
+          // A destructive step: red, with an icon, so it does not read as a link.
+          if (app.isManager)
+            TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: Brand.danger),
+              onPressed: busy ? null : () => _status('cancelled'),
+              icon: const Icon(Icons.block, size: 18),
+              label: const Text('Cancel job'),
+            ),
         ]),
       SectionTitle('Parts and labour',
           trailing: open

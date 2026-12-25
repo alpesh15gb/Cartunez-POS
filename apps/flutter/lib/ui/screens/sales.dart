@@ -111,6 +111,8 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
           ]),
           DataList(
             rows: invoices,
+            // Wide enough for View receipt, Return and ⋮ on one line.
+            actionWidth: 270,
             empty: filtered ? 'No invoices match these filters.' : 'No invoices yet. Completed sales appear here.',
             emptyAction: !filtered && app.canSell
                 ? FilledButton.icon(onPressed: () => shell.open('/counter'), icon: const Icon(Icons.point_of_sale_outlined), label: const Text('Go to Counter'))
@@ -118,27 +120,29 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             onTap: (row) => showReceipt(context, row),
             columns: [
               // QA #7: the invoice number opens the receipt (view / reprint / share).
-              Col('Invoice', (r) => InkWell(
+              Col(flex: 3, 'Invoice', (r) => InkWell(
                     onTap: () => showReceipt(context, r),
                     child: Text('${r['number']}',
                         style: TextStyle(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary, decoration: TextDecoration.underline)),
                   )),
-              Col('Date', (r) => Text(formatDocumentDate(app, r))),
-              Col('Customer', (r) => Text('${r['customer']?['name'] ?? 'Walk-in'}')),
-              Col('Status', (r) => StatusChip(app.invoiceStatus(r))),
-              Col('Total', (r) => Text(ReceiptView(app, r).money(r['total'] as num)), numeric: true),
+              Col(flex: 3, 'Date', (r) => Text(formatDocumentDate(app, r))),
+              Col(flex: 3, 'Customer', (r) => Text('${r['customer']?['name'] ?? 'Walk-in'}')),
+              Col(flex: 3, 'Status', (r) => StatusChip(app.invoiceStatus(r))),
+              Col(flex: 3, 'Total', (r) => Text(ReceiptView(app, r).money(r['total'] as num)), numeric: true),
             ],
             actions: (r) {
               final status = app.invoiceStatus(r);
               // QA #7: View receipt and Return stay one click; Void moves into the ⋮ menu.
               return [
                 OutlinedButton.icon(
+                  style: _rowButton,
                   onPressed: () => showReceipt(context, r),
                   icon: const Icon(Icons.receipt_long_outlined, size: 18),
                   label: const Text('View receipt'),
                 ),
                 if (status != 'Voided' && status != 'Returned' && app.canSell)
                   OutlinedButton(
+                    style: _rowButton,
                     onPressed: _returningId != null
                         ? null
                         : () async {
@@ -286,6 +290,9 @@ Future<void> voidInvoice(BuildContext context, Json invoice) async {
     ));
   }
 }
+
+// Row buttons in tables: compact so View receipt and Return sit on one line.
+final _rowButton = OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12), visualDensity: VisualDensity.compact);
 
 const _sameAsPaid = 'original';
 

@@ -171,6 +171,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
   int requestVersion = 0;
   String? errorMessage;
   int page = 0;
+  /// Phones: whether the folded filter block is open.
+  bool filtersOpen = false;
   /// Rows fetched per request. A report that fits in one request is sorted
   /// and paged in the grid; a bigger one is paged by the server.
   static const pageSize = 250;
@@ -550,32 +552,63 @@ class _ReportsScreenState extends State<ReportsScreen> {
         }),
       ],
       const SizedBox(height: 10),
-      Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        if (hasPartFilters && categories.isNotEmpty) filter('Category', category, [for (final value in categories) (value, value)], (value) => category = value),
-        if (hasPartFilters && app.list('suppliers').isNotEmpty) filter('Supplier', supplier, optionsOf(app.list('suppliers')), (value) => supplier = value),
-        if (_cashierReports.contains(name) && users.isNotEmpty) filter('Cashier', cashier, [for (final user in users) (user, app.userName(user))], (value) => cashier = value),
-        if (_tenderFilters.contains(name)) filter('Payment', payment, [
-          ('Cash','Cash'), ('Card','Card'), ('UPI','UPI'), if (name == 'tenders') ...[('Online','Online'),('Credit','Credit'),('Advance','Advance'),('Exchange','Exchange')]],
-          (value) => payment = value),
-        if (hasExtraFilters)
-          TextButton.icon(
-            key: const ValueKey('report-clear-filters'),
-            onPressed: busy ? null : () => _applyFilter(() {
-              category = '';
-              supplier = '';
-              cashier = '';
-              payment = '';
-            }),
-            icon: const Icon(Icons.filter_alt_off_outlined),
-            label: const Text('Clear filters'),
-          ),
-        // WS-F: GSTR-1 and Tally, for the accountant.
-        if (app.isManager) OutlinedButton.icon(onPressed: () => showAccountingExports(context, range: range),
-            icon: const Icon(Icons.account_balance_outlined), label: const Text('GST & Tally')),
-        if (name == 'tenders' && app.isManager && app.settings['currency'] == 'INR')
-          OutlinedButton.icon(onPressed: busy ? null : () => compareTenderStatement(context, range: range, method: payment),
-            icon: const Icon(Icons.compare_arrows), label: const Text('Compare provider CSV')),
-      ]),
+      Builder(builder: (context) {
+        final filterFields = <Widget>[
+          if (hasPartFilters && categories.isNotEmpty) filter('Category', category, [for (final value in categories) (value, value)], (value) => category = value),
+          if (hasPartFilters && app.list('suppliers').isNotEmpty) filter('Supplier', supplier, optionsOf(app.list('suppliers')), (value) => supplier = value),
+          if (_cashierReports.contains(name) && users.isNotEmpty) filter('Cashier', cashier, [for (final user in users) (user, app.userName(user))], (value) => cashier = value),
+          if (_tenderFilters.contains(name)) filter('Payment', payment, [
+            ('Cash','Cash'), ('Card','Card'), ('UPI','UPI'), if (name == 'tenders') ...[('Online','Online'),('Credit','Credit'),('Advance','Advance'),('Exchange','Exchange')]],
+            (value) => payment = value),
+        ];
+        final clear = hasExtraFilters
+            ? TextButton.icon(
+                key: const ValueKey('report-clear-filters'),
+                onPressed: busy ? null : () => _applyFilter(() {
+                  category = '';
+                  supplier = '';
+                  cashier = '';
+                  payment = '';
+                }),
+                icon: const Icon(Icons.filter_alt_off_outlined),
+                label: const Text('Clear filters'),
+              )
+            : null;
+        final tools = <Widget>[
+          // WS-F: GSTR-1 and Tally, for the accountant.
+          if (app.isManager) OutlinedButton.icon(onPressed: () => showAccountingExports(context, range: range),
+              icon: const Icon(Icons.account_balance_outlined), label: const Text('GST & Tally')),
+          if (name == 'tenders' && app.isManager && app.settings['currency'] == 'INR')
+            OutlinedButton.icon(onPressed: busy ? null : () => compareTenderStatement(context, range: range, method: payment),
+              icon: const Icon(Icons.compare_arrows), label: const Text('Compare provider CSV')),
+        ];
+        // Phones: the filters fold behind one button, so the figures show
+        // right under Run report instead of below four full-width dropdowns.
+        if (MediaQuery.sizeOf(context).width < 600 && filterFields.isNotEmpty) {
+          final active = [category, supplier, cashier, payment].where((v) => v.isNotEmpty).length;
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              OutlinedButton.icon(
+                key: const ValueKey('report-filters-toggle'),
+                onPressed: () => setState(() => filtersOpen = !filtersOpen),
+                icon: Icon(filtersOpen ? Icons.expand_less : Icons.tune),
+                label: Text(active == 0 ? 'Filters' : 'Filters ($active)'),
+              ),
+              ...tools,
+              ?clear,
+            ]),
+            if (filtersOpen) ...[
+              const SizedBox(height: 10),
+              Wrap(key: const ValueKey('report-filter-fields'), spacing: 10, runSpacing: 10, children: filterFields),
+            ],
+          ]);
+        }
+        return Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          ...filterFields,
+          ?clear,
+          ...tools,
+        ]);
+      }),
       if (errorMessage != null)
         Padding(
           key: const ValueKey('report-error'),

@@ -153,6 +153,22 @@ class ShiftSummaryDialog extends StatelessWidget {
       }
     }
 
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    void saveCsv() => run(() async {
+          await saveTextFile('${_fileName(summary)}.csv', '\uFEFF${shiftSummaryCsv(lines)}');
+          return 'Shift summary saved as CSV.';
+        });
+    void sharePdf() => run(() async {
+          final pdf = await shiftSummaryPdf(app, summary);
+          await Printing.sharePdf(bytes: await pdf.save(), filename: '${_fileName(summary)}.pdf');
+          return null;
+        });
+    void printShift() => run(() async {
+          final pdf = await shiftSummaryPdf(app, summary);
+          await Printing.layoutPdf(name: _fileName(summary), onLayout: (_) => pdf.save());
+          return null;
+        });
+    final printButton = FilledButton.icon(onPressed: printShift, icon: const Icon(Icons.print_outlined, size: 18), label: const Text('Print'));
     return AlertDialog(
       title: const Text('Shift summary'),
       content: SizedBox(
@@ -181,33 +197,24 @@ class ShiftSummaryDialog extends StatelessWidget {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
-        OutlinedButton.icon(
-          onPressed: () => run(() async {
-            await saveTextFile('${_fileName(summary)}.csv', '﻿${shiftSummaryCsv(lines)}');
-            return 'Shift summary saved as CSV.';
-          }),
-          icon: const Icon(Icons.table_view_outlined, size: 18),
-          label: const Text('CSV'),
-        ),
-        OutlinedButton.icon(
-          onPressed: () => run(() async {
-            final pdf = await shiftSummaryPdf(app, summary);
-            await Printing.sharePdf(bytes: await pdf.save(), filename: '${_fileName(summary)}.pdf');
-            return null;
-          }),
-          icon: const Icon(Icons.share_outlined, size: 18),
-          label: const Text('Share PDF'),
-        ),
-        FilledButton.icon(
-          onPressed: () => run(() async {
-            final pdf = await shiftSummaryPdf(app, summary);
-            await Printing.layoutPdf(name: _fileName(summary), onLayout: (_) => pdf.save());
-            return null;
-          }),
-          icon: const Icon(Icons.print_outlined, size: 18),
-          label: const Text('Print'),
-        ),
+        // Phones: CSV and Share PDF become icon buttons and every action sits
+        // in one row, instead of four buttons stacking over the summary.
+        if (narrow)
+          Row(children: [
+            IconButton.outlined(
+                tooltip: 'Save as CSV', visualDensity: VisualDensity.compact, onPressed: saveCsv, icon: const Icon(Icons.table_view_outlined)),
+            IconButton.outlined(
+                tooltip: 'Share PDF', visualDensity: VisualDensity.compact, onPressed: sharePdf, icon: const Icon(Icons.share_outlined)),
+            const Spacer(),
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+            FilledButton(onPressed: printShift, child: const Text('Print')),
+          ])
+        else ...[
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+          OutlinedButton.icon(onPressed: saveCsv, icon: const Icon(Icons.table_view_outlined, size: 18), label: const Text('CSV')),
+          OutlinedButton.icon(onPressed: sharePdf, icon: const Icon(Icons.share_outlined, size: 18), label: const Text('Share PDF')),
+          printButton,
+        ],
       ],
     );
   }
